@@ -180,6 +180,21 @@ sealed class SettingsWindow : Window
         }
         FillTabs();
 
+        // Widgets de área de trabalho: cada botão abre um novo (arrastar move; botão direito: tamanho ou fechar).
+        panel.Children.Add(Header("Widgets da área de trabalho"));
+        panel.Children.Add(Hint("Ficam atrás das janelas. Arraste para mover; botão direito troca o tamanho ou fecha."));
+        var add = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        foreach (var kind in Widgets.Kinds)
+        {
+            var b = new Button { Content = "+ " + kind, Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4) };
+            b.Click += (_, _) => Widgets.Add(kind);
+            add.Children.Add(b);
+        }
+        var closeAll = new Button { Content = "Fechar todos", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4) };
+        closeAll.Click += (_, _) => Widgets.RemoveAll();
+        add.Children.Add(closeAll);
+        panel.Children.Add(add);
+
         // Diagnóstico: o que funciona nesta máquina, item a item; o relatório copia para mandar a alguém.
         panel.Children.Add(Header("Diagnóstico"));
         var results = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };

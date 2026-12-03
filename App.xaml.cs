@@ -62,6 +62,7 @@ public partial class App : Application
         Uninstaller.Register();   // a cópia instalada aparece em "Aplicativos instalados", com o desinstalar
         var island = new IslandWindow(Modules());
         island.Show();
+        Widgets.Start();   // os widgets de área de trabalho salvos
         // Pincel da personalização num ResourceDictionary ou Style é congelado pelo WPF: a troca de cor derrubaria a ilha.
         System.Diagnostics.Debug.Assert(!Ui.Text.IsFrozen && !Ui.Dim.IsFrozen && !Ui.Accent.IsFrozen);
         _tray = new Forms.NotifyIcon

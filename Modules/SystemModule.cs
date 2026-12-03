@@ -42,7 +42,7 @@ sealed class SystemModule : IIslandModule
     }
 
     // Parte do tempo em que a CPU não ficou ociosa entre duas leituras.
-    static int CpuPercent((ulong Idle, ulong Total) a, (ulong Idle, ulong Total) b)
+    internal static int CpuPercent((ulong Idle, ulong Total) a, (ulong Idle, ulong Total) b)
     {
         ulong total = b.Total - a.Total;
         return total == 0 ? 0 : (int)Math.Round(100.0 * (total - (b.Idle - a.Idle)) / total);

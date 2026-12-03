@@ -144,6 +144,14 @@ static class Native
     /// </summary>
     public static bool FullscreenInFront() => SHQueryUserNotificationState(out int s) == 0 && s is 2 or 3 or 4;
 
+    /// <summary>Atrás de todas as outras janelas (os widgets de área de trabalho).</summary>
+    public static void SendToBack(IntPtr hwnd) =>
+        SetWindowPos(hwnd, new IntPtr(1) /* HWND_BOTTOM */, 0, 0, 0, 0, 0x0001 /* NOSIZE */ | 0x0002 /* NOMOVE */ | 0x0010 /* NOACTIVATE */);
+
+    /// <summary>Fora do Alt+Tab e da barra de tarefas, mas pegando o foco normalmente (widgets).</summary>
+    public static void SetToolWindow(IntPtr hwnd) =>
+        SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
+
     /// <summary>Clicar na janela não tira o foco do app em uso, e ela fica fora do Alt+Tab.</summary>
     public static void NoActivate(IntPtr hwnd) =>
         SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
