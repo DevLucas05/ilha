@@ -17,7 +17,7 @@ namespace Ilha;
 /// </summary>
 sealed class QuickActionsModule : IIslandModule
 {
-    const string CameraGlyph = "\uE722", TextGlyph = "\uE8C8", QrGlyph = "\uED14", ColorGlyph = "\uE790", ErrorGlyph = "\uE783";
+    const string CameraGlyph = "\uE722", TextGlyph = "\uE8C8", QrGlyph = "\uED14", VideoGlyph = "\uE714", ErrorGlyph = "\uE783";
 
     readonly DispatcherTimer _notice = new() { Interval = TimeSpan.FromSeconds(4) };
     readonly TextBlock _compactGlyph = Glyph(), _compactText = Ui.Label(12, Ui.Text);
@@ -62,14 +62,66 @@ sealed class QuickActionsModule : IIslandModule
         }
         _open = Ui.Button("Abrir", 11, Open, text: true);
         _open.Margin = new Thickness(8, 0, 0, 0);
-        _lastText.MaxWidth = 280;
+        _lastText.MaxWidth = 300;
+        _lastText.TextWrapping = TextWrapping.Wrap;   // a explicação da NVIDIA é longa
         var last = new StackPanel { Orientation = Orientation.Horizontal, Children = { _lastGlyph, _lastDot, _lastText, _open }, Visibility = Visibility.Collapsed };
-        ExpandedView = new StackPanel { Margin = new Thickness(0, 0, 0, 10), Children = { title, actions, last } };
+        ExpandedView = new StackPanel { Margin = new Thickness(0, 0, 0, 10), Children = { title, actions } };
+        if (Nvidia.Available) ((StackPanel)ExpandedView).Children.Add(NvidiaRow());
+        ((StackPanel)ExpandedView).Children.Add(last);
     }
 
     static TextBlock Glyph() => new() { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13, Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center };
 
     static Ellipse Dot() => new() { Width = 10, Height = 10, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+
+    // ---- gravação pela NVIDIA App: os últimos minutos (Replay instantâneo) ou gravar/parar
+
+    readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
+    readonly DispatcherTimer _replayCheck = new() { Interval = TimeSpan.FromSeconds(20) };
+    FileSystemWatcher? _videos;   // campo: coletado pelo GC, pararia de avisar
+
+    FrameworkElement NvidiaRow()
+    {
+        int s = Nvidia.ReplaySeconds;
+        var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var label = Ui.Label(12, Ui.Dim);
+        label.Text = "NVIDIA";
+        label.Margin = new Thickness(0, 0, 8, 4);
+        row.Children.Add(label);
+        foreach (var (text, hotkey) in new[]
+                 { (s >= 60 ? $"Últimos {s / 60} min" : $"Últimos {s} s", Nvidia.SaveReplay), ("Gravar / parar", Nvidia.Record), ("Replay liga/desliga", Nvidia.ToggleReplay) })
+        {
+            var b = Ui.Button(text, 12, () => PressNvidia(text, hotkey), text: true);
+            b.Margin = new Thickness(0, 0, 6, 4);
+            if (Nvidia.Hotkey(hotkey) is { } keys) b.ToolTip = Nvidia.Describe(keys);
+            row.Children.Add(b);
+        }
+        // Vídeo novo na pasta da NVIDIA (Replay salvo, gravação parada, por aqui ou pelo atalho): aparece na ilha.
+        if (Nvidia.Folder is { } folder && Directory.Exists(folder))
+        {
+            _videos = new FileSystemWatcher(folder, "*.mp4") { IncludeSubdirectories = true, EnableRaisingEvents = true };
+            _videos.Created += (_, e) => _ui.BeginInvoke(() => VideoSaved(e.FullPath));
+        }
+        _replayCheck.Tick += (_, _) =>
+        {
+            _replayCheck.Stop();
+            Notify(ErrorGlyph, "A NVIDIA não salvou. Ligue o Replay e, fora de jogos, a captura da área de trabalho (Alt+Z › Configurações › Controle de privacidade).");
+        };
+        return row;
+    }
+
+    void PressNvidia(string label, string hotkey)
+    {
+        if (!Nvidia.Press(hotkey)) { Notify(ErrorGlyph, "O Windows não aceitou o atalho da NVIDIA (programa de administrador na frente?)"); return; }
+        Notify(VideoGlyph, $"NVIDIA: {label} ({Nvidia.Describe(Nvidia.Hotkey(hotkey)!)})");
+        if (hotkey == Nvidia.SaveReplay) _replayCheck.Start();   // sem vídeo em 20 s, a ilha diz o porquê
+    }
+
+    void VideoSaved(string path)
+    {
+        _replayCheck.Stop();
+        Notify(VideoGlyph, "Vídeo salvo: " + System.IO.Path.GetFileName(path), target: path);
+    }
 
     async void Run(Func<Task> action)
     {
