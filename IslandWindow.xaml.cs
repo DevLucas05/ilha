@@ -343,8 +343,17 @@ public partial class IslandWindow : Window
 
     bool CompositionTarget_Inertia => _velocity.Length > 0.02;
 
-    static IslandWindow() =>
+    static IslandWindow()
+    {
         System.Diagnostics.Debug.Assert(MapToScreen(new(0, 0, 1920, 1080), new(1920, -200, 2560, 1440), 960, 0) == (3200, -200));
+        // Mola da física líquida: puxada, estica; solta, passa do ponto (balança) e acaba parada no zero.
+        var (x, v) = (new Vector(), new Vector());
+        for (int i = 0; i < 6; i++) (x, v) = Spring(x, v, new Vector(0.2, 0), 16);
+        System.Diagnostics.Debug.Assert(x.X > 0.05);
+        double least = 0;
+        for (int i = 0; i < 150; i++) { (x, v) = Spring(x, v, default, 16); least = Math.Min(least, x.X); }
+        System.Diagnostics.Debug.Assert(least < -0.01 && x.Length < 0.002);
+    }
 
     // Seguir o monitor do cursor (Configurações): o cursor foi para outro monitor, a ilha vai junto, no mesmo
     // ponto relativo (mesma fração da largura, mesma distância do topo).
@@ -377,6 +386,7 @@ public partial class IslandWindow : Window
         UpdateSeasons();
         _pet.Kind = Settings.Pet;
         _petOn = Settings.Pet != "";
+        _liquidOn = Settings.Liquid;
         _pet.Margin = new Thickness(0, (_floating ? FloatGap : 0) + (CompactH - PetLayer.H) / 2, CompactW + 2 * 8 + PetLayer.W, 0);
         if (_auraOn || _petOn) _auraTick.Start(); else _auraTick.Stop();
         if (!_auraOn) _aura.Opacity = 0;
@@ -453,6 +463,7 @@ public partial class IslandWindow : Window
         _openDelay.Stop();
         _closeDelay.Stop();
         CompositionTarget.Rendering -= InertiaFrame;   // agarrou de novo enquanto deslizava
+        _inertia = false;
         (_pressCursor, _pressWindow, _pressed, _dragging) = (CursorDip(), new Point(Left, Top), true, false);
         Island.CaptureMouse();
     }
@@ -463,6 +474,7 @@ public partial class IslandWindow : Window
         var d = CursorDip() - _pressCursor;
         if (!_dragging && Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
         _dragging = true;
+        StartLiquid();
         _dragSamples.Enqueue((_clock.ElapsedMilliseconds, CursorDip()));
         double left = _pressWindow.X + d.X, top = Math.Max(_pressWindow.Y + d.Y, ScreenTopDip());   // não sobe além da borda
         // Um SetWindowPos só: Left e Top separados movem a janela duas vezes por quadro e ela treme.
@@ -788,7 +800,56 @@ public partial class IslandWindow : Window
     {
         _velocity = v;
         _lastFrame = _clock.ElapsedMilliseconds;
+        _inertia = true;
         CompositionTarget.Rendering += InertiaFrame;
+        StartLiquid();
+    }
+
+    // ---- física líquida (Aparência): uma mola amortecida deforma a compacta na direção do movimento (arraste e
+    // deslize); quando ela para, balança um pouco e volta. Estica num eixo e afina no outro (volume quase igual).
+
+    readonly ScaleTransform _liquid = new();
+    Vector _stretch, _stretchSpeed;
+    long _liquidLast;
+    bool _liquidOn, _liquidRunning, _inertia;
+
+    /// <summary>Um passo da mola (dt em ms): puxa para o alvo, com atrito baixo para balançar umas vezes.</summary>
+    static (Vector X, Vector V) Spring(Vector x, Vector v, Vector target, double dt)
+    {
+        const double Stiffness = 180, Damping = 9;   // por segundo; amortecimento ~0,34: passa do ponto e volta
+        double s = dt / 1000;
+        v += (-(x - target) * Stiffness - v * Damping) * s;
+        return (x + v * s, v);
+    }
+
+    void StartLiquid()
+    {
+        if (!_liquidOn || !Ui.Motion || _liquidRunning) return;
+        _liquidRunning = true;
+        _liquidLast = _clock.ElapsedMilliseconds;
+        ((FrameworkElement)Content).RenderTransform = _liquid;
+        CompositionTarget.Rendering += LiquidFrame;
+    }
+
+    void LiquidFrame(object? sender, EventArgs e)
+    {
+        long now = _clock.ElapsedMilliseconds;
+        double dt = Math.Clamp(now - _liquidLast, 1, 50);
+        _liquidLast = now;
+        // Alvo: velocidade do arraste ou do deslize (DIP por ms; 2 = jogada forte), só com a ilha compacta.
+        var v = _dragging ? DragVelocity() : _inertia ? _velocity : default;
+        var target = Openness > 0.01 ? default : new Vector(Math.Min(0.22, Math.Abs(v.X) * 0.1), Math.Min(0.22, Math.Abs(v.Y) * 0.1));
+        (_stretch, _stretchSpeed) = Spring(_stretch, _stretchSpeed, target, dt);
+        // Centro: o meio da ilha; no entalhe, o topo (ela continua colada na borda da tela).
+        _liquid.CenterX = BaseWidth / 2;
+        _liquid.CenterY = _floating ? FloatGap + CompactH / 2 : 0;
+        _liquid.ScaleX = 1 + _stretch.X - _stretch.Y * 0.5;
+        _liquid.ScaleY = 1 + _stretch.Y - _stretch.X * 0.5;
+        if (_dragging || _inertia || _stretch.Length > 0.002 || _stretchSpeed.Length > 0.01) return;
+        CompositionTarget.Rendering -= LiquidFrame;
+        _liquidRunning = false;
+        _stretch = _stretchSpeed = default;
+        _liquid.ScaleX = _liquid.ScaleY = 1;
     }
 
     void InertiaFrame(object? sender, EventArgs e)
@@ -809,6 +870,7 @@ public partial class IslandWindow : Window
         Native.Move(_hwnd, (int)Math.Round(left * dpi.DpiScaleX), (int)Math.Round(top * dpi.DpiScaleY));
         if (_velocity.Length > 0.02) return;
         CompositionTarget.Rendering -= InertiaFrame;
+        _inertia = false;
         EndDrag();
     }
 

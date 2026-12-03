@@ -13,7 +13,7 @@ sealed class AppearanceModule : IIslandModule
     static readonly (string Name, string Family)[] Fonts =
         [("Padrão", "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
-    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating, _auraOn, _auraOff, _seasonsOn, _seasonsOff;
+    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating, _auraOn, _auraOff, _seasonsOn, _seasonsOff, _liquidOn, _liquidOff;
     readonly List<(Button Button, string Family)> _fonts = [];
     readonly List<(Button Button, string Kind)> _pets = [];
 
@@ -77,6 +77,10 @@ sealed class AppearanceModule : IIslandModule
         _seasonsOff = Chip("Desligadas", () => Settings.Seasons = false);
         AddRow("Estações", new WrapPanel { Children = { _seasonsOn, _seasonsOff } });
 
+        _liquidOn = Chip("Líquida", () => Settings.Liquid = true);
+        _liquidOff = Chip("Rígida", () => Settings.Liquid = false);
+        AddRow("Física", new WrapPanel { Children = { _liquidOn, _liquidOff } });
+
         var pets = new WrapPanel();
         foreach (var (name, value) in new[] { ("Nenhum", ""), ("Bolinha", "Bolinha"), ("Gato", "Gato") })
         {
@@ -115,6 +119,8 @@ sealed class AppearanceModule : IIslandModule
         Light(_seasonsOff, !Settings.Seasons);
         Light(_auraOn, Settings.Aura);
         Light(_auraOff, !Settings.Aura);
+        Light(_liquidOn, Settings.Liquid);
+        Light(_liquidOff, !Settings.Liquid);
         Light(_followWindows, !Settings.AlwaysAnimate);
         Light(_always, Settings.AlwaysAnimate);
         foreach (var (button, family) in _fonts) Light(button, family == font);
