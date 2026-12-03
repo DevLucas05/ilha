@@ -63,6 +63,7 @@ public partial class IslandWindow : Window
             _tabs.Children.Add(tab);
         }
         ShowPage(_pages[0]);
+        _deferred.Tick += (_, _) => { _deferred.Stop(); OnModuleChanged(); };
         OnModuleChanged();
         RestorePosition();
         ApplySettings();
@@ -108,12 +109,33 @@ public partial class IslandWindow : Window
         // Alerta (prioridade ≥ 90: volume, Caps Lock, fim do timer) passa por cima da escolha da roda.
         var shown = _chosen != null && _active.Contains(_chosen) && (top?.Priority ?? 0) < 90 ? _chosen : top;
         if (shown != _chosen) _chosen = null;
+        // Digitando: a compacta não troca de assunto (só alerta ≥ 90 passa, como o pedido de permissão do Claude);
+        // a troca espera o teclado parar.
+        if (shown != _shown && _shown is { Priority: > 0 } && (shown?.Priority ?? 0) < 90 && Typing())
+        {
+            _deferred.Start();
+            if (_open) FitOpenHeight();
+            return;
+        }
         ShowCompact(shown);
         if (_open) FitOpenHeight();
     }
 
+    IIslandModule? _shown;
+    readonly DispatcherTimer _deferred = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    long _cursorMovedAt;   // WatchCursor anota a cada 33 ms
+
+    // GetLastInputInfo não separa teclado de mouse: entrada recente que veio depois do último movimento do cursor
+    // foi tecla, ou seja, digitação.
+    bool Typing()
+    {
+        long idle = Native.IdleMilliseconds();
+        return idle < 1500 && Environment.TickCount64 - _cursorMovedAt > idle + 100;
+    }
+
     void ShowCompact(IIslandModule? shown)
     {
+        _shown = shown;
         CompactContent.Content = shown?.CompactView;
         CompactDots.Children.Clear();
         if (_active.Count < 2) return;
@@ -139,11 +161,15 @@ public partial class IslandWindow : Window
     readonly List<string> _pages;
     readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) };
 
+    string _page = "";
+
     void ShowPage(string page)
     {
+        _page = page;
         OpenContent.Children.Clear();
         if (_pages.Count > 1) OpenContent.Children.Add(_tabs);
-        foreach (var m in _modules.Where(m => m.Page == page)) OpenContent.Children.Add(m.ExpandedView);
+        // O que está acontecendo (atividade) vem primeiro; o resto na ordem de sempre (OrderBy é estável).
+        foreach (var m in _modules.Where(m => m.Page == page).OrderByDescending(m => m.Priority > 1)) OpenContent.Children.Add(m.ExpandedView);
         foreach (Button tab in _tabs.Children)
         {
             bool current = (string)tab.Tag == page;
@@ -453,6 +479,7 @@ public partial class IslandWindow : Window
         if (_hwnd == IntPtr.Zero) return;   // a janela ainda não foi criada
         var p = CursorDip();
         long now = _clock.ElapsedMilliseconds;
+        if (_cursorTrail.Count > 0 && _cursorTrail.Last().At != p) _cursorMovedAt = Environment.TickCount64;
         _cursorTrail.Enqueue((now, p));
         while (_cursorTrail.Count > 1 && now - _cursorTrail.Peek().Ms > 120) _cursorTrail.Dequeue();
         if (_open || _locked || _pressed || !IsVisible) { if (_yielding) StopYield(); return; }
@@ -551,6 +578,8 @@ public partial class IslandWindow : Window
     {
         if (_open == open) return;
         _open = open;
+        // Ilha inteligente: abre na aba do que a compacta mostra (timer rodando abre o Timer), com o ativo em cima.
+        if (open) ShowPage(_shown is { Priority: > 1 } activity ? activity.Page : _page);
         if (open) FitOpenHeight();
         // "Efeitos de animação" desligado no Windows: abre e fecha sem animar.
         BeginAnimation(OpennessProperty, Ui.Motion

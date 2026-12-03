@@ -19,6 +19,16 @@ static class Native
     /// </summary>
     public static bool ExcludeFromCapture(IntPtr hwnd) => SetWindowDisplayAffinity(hwnd, 0x11);
 
+    [StructLayout(LayoutKind.Sequential)] struct LastInputInfo { public uint Size, Time; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInputInfo info);
+
+    /// <summary>Milissegundos desde a última tecla ou movimento de mouse, em qualquer programa.</summary>
+    public static long IdleMilliseconds()
+    {
+        var info = new LastInputInfo { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
+        return GetLastInputInfo(ref info) ? (uint)Environment.TickCount - info.Time : long.MaxValue;
+    }
+
     [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
 
     /// <summary>Pasta conhecida do Windows (FOLDERID_*), onde o usuário a pôs; null se não houver.</summary>
