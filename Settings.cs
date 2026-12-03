@@ -34,7 +34,10 @@ static class Settings
     /// <summary>Animar a ilha mesmo com as animações do Windows desligadas (o padrão segue o Windows).</summary>
     public static bool AlwaysAnimate { get => Get("AlwaysAnimate", 0) == 1; set => Set("AlwaysAnimate", value ? 1 : 0); }
 
-    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate"];
+    /// <summary>Forma flutuante (pílula solta do topo, cantos todos redondos) em vez do entalhe.</summary>
+    public static bool Floating { get => Get("Floating", 0) == 1; set => Set("Floating", value ? 1 : 0); }
+
+    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating"];
 
     public static void ResetAppearance()
     {

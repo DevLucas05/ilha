@@ -13,7 +13,7 @@ sealed class AppearanceModule : IIslandModule
     static readonly (string Name, string Family)[] Fonts =
         [("Padrão", "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
-    readonly Button _glass, _solid, _followWindows, _always;
+    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating;
     readonly List<(Button Button, string Family)> _fonts = [];
 
     public FrameworkElement CompactView { get; } = new Grid();
@@ -44,6 +44,10 @@ sealed class AppearanceModule : IIslandModule
         AddRow("Texto", SettingsWindow.SwatchRow("Cor do texto", SettingsWindow.TextColors, () => Settings.TextColor, v => Settings.TextColor = v, 24, Ui.Text));
         AddRow("Destaque", SettingsWindow.SwatchRow("Cor de destaque", SettingsWindow.AccentColors, () => Settings.AccentColor, v => Settings.AccentColor = v, 24, Ui.Text));
         AddRow("Fundo", SettingsWindow.SwatchRow("Cor do fundo", SettingsWindow.BackgroundColors, () => Settings.BackgroundColor, v => Settings.BackgroundColor = v, 24, Ui.Text));
+
+        _notch = Chip("Entalhe", () => Settings.Floating = false);
+        _floating = Chip("Flutuante", () => Settings.Floating = true);
+        AddRow("Forma", new WrapPanel { Children = { _notch, _floating } });
 
         _glass = Chip("Vidro", () => Settings.SolidBackground = false);
         _solid = Chip("Sólido", () => Settings.SolidBackground = true);
@@ -87,6 +91,8 @@ sealed class AppearanceModule : IIslandModule
         string font = Settings.FontName;
         Light(_glass, !solid);
         Light(_solid, solid);
+        Light(_notch, !Settings.Floating);
+        Light(_floating, Settings.Floating);
         Light(_followWindows, !Settings.AlwaysAnimate);
         Light(_always, Settings.AlwaysAnimate);
         foreach (var (button, family) in _fonts) Light(button, family == font);

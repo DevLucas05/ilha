@@ -34,7 +34,8 @@ public partial class IslandWindow : Window
         new PropertyMetadata(0.0, (d, _) => ((IslandWindow)d).ApplyOpenness()));
 
     double Tuck => (double)GetValue(TuckProperty);
-    const double HandleW = 70, HandleH = 6;
+    const double HandleW = 70, HandleH = 6, FloatGap = 8;
+    bool _floating;
     static readonly Brush HandleAlert = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
     readonly Border _handleBar = new() { Background = Ui.Dim, Opacity = 0, IsHitTestVisible = false };
 
@@ -215,7 +216,7 @@ public partial class IslandWindow : Window
         OpenContent.Measure(new Size(OpenW - OpenContent.Margin.Left - OpenContent.Margin.Right, double.PositiveInfinity));
         _openH = Math.Max(CompactH + 24, OpenContent.Margin.Top + OpenContent.DesiredSize.Height + 6);
         // Nunca maior que a janela (menos a folga da mola): o que passar disso é cortado dentro da ilha.
-        _openH = Math.Min(_openH, BaseHeight - 24);
+        _openH = Math.Min(_openH, BaseHeight - 24 - (_floating ? FloatGap : 0));
         ApplyOpenness();
     }
 
@@ -302,6 +303,11 @@ public partial class IslandWindow : Window
     {
         _solid.Color = Ui.Rgb(Settings.BackgroundColor);
         _solidBackground = Settings.SolidBackground;
+        // Flutuante: solta do topo, borda de brilho em volta toda; entalhe: colado, sem borda em cima.
+        _floating = Settings.Floating;
+        Island.Margin = new Thickness(0, _floating ? FloatGap : 0, 0, 0);
+        Island.BorderThickness = _floating ? new Thickness(1) : new Thickness(1, 0, 1, 1);
+        ApplyOpenness();
         _openDelay.Interval = TimeSpan.FromMilliseconds(Math.Max(1, Settings.OpenDelayMs));
         _closeDelay.Interval = TimeSpan.FromMilliseconds(Settings.CloseDelayMs);
         double s = Settings.ScalePercent / 100.0, center = Left + Width / 2;
@@ -634,9 +640,12 @@ public partial class IslandWindow : Window
         double p = Openness, t = Tuck;
         Island.Width = Lerp(Lerp(CompactW, OpenW, p), HandleW, t);
         Island.Height = Lerp(Lerp(CompactH, _openH, p), HandleH, t);
-        double r = Lerp(Lerp(CompactR, OpenR, p), HandleH / 2, t);
-        Island.CornerRadius = new CornerRadius(0, 0, r, r);
-        Glass.Clip = NotchShape((BaseWidth - Island.Width) / 2, Island.Width, Island.Height, r);
+        double r = Lerp(Lerp(_floating ? CompactH / 2 : CompactR, OpenR, p), HandleH / 2, t);
+        double x = (BaseWidth - Island.Width) / 2;
+        Island.CornerRadius = _floating ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
+        Glass.Clip = _floating
+            ? new RectangleGeometry(new Rect(x, FloatGap, Island.Width, Island.Height), r, r)
+            : NotchShape(x, Island.Width, Island.Height, r);
         CompactContent.Opacity = CompactDots.Opacity = Math.Clamp(1 - p * 2, 0, 1) * Math.Clamp(1 - t * 2, 0, 1);
         _handleBar.Opacity = Math.Clamp(t, 0, 1);
         OpenContent.Opacity = Math.Clamp(p * 2 - 1, 0, 1);
@@ -658,7 +667,7 @@ public partial class IslandWindow : Window
         wait.Tick += (_, _) =>
         {
             wait.Stop();
-            if (page != null) { ShowPage(page); SetOpen(true); }
+            if (page != null) { SetOpen(true); ShowPage(page); FitOpenHeight(); }   // depois de abrir: a ilha inteligente escolheria a aba da atividade
             var settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
             settle.Tick += (_, _) =>
             {
