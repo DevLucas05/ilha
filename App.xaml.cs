@@ -8,10 +8,14 @@ public partial class App : Application
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     Forms.NotifyIcon? _tray;
+    Mutex? _single;   // campo: se for coletado pelo GC, outra instância passa a poder abrir
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Uma ilha só: o atalho clicado com a ilha já aberta (pelo início do Windows) não abre outra.
+        _single = new Mutex(true, @"Local\Ilha", out bool first);
+        if (!first) { Shutdown(); return; }
         new IslandWindow().Show();
         _tray = new Forms.NotifyIcon
         {
