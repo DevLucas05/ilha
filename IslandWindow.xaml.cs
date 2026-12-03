@@ -45,11 +45,11 @@ public partial class IslandWindow : Window
         OnModuleChanged();
         RestorePosition();
         _openDelay.Tick += (_, _) => { _openDelay.Stop(); SetOpen(true); };
-        _closeDelay.Tick += (_, _) => { _closeDelay.Stop(); SetOpen(false); };
+        _closeDelay.Tick += (_, _) => { _closeDelay.Stop(); if (!CursorOnIsland()) SetOpen(false); };
         _lockWatch.Tick += (_, _) =>
         {
             // _pressed: num arraste rápido o cursor pode sair da ilha por um quadro; isso não é "clique fora"
-            if (Native.KeyDown(Native.VK_ESCAPE) || (Native.MouseDown() && !Island.IsMouseOver && !_pressed)) Unlock();
+            if (Native.KeyDown(Native.VK_ESCAPE) || (Native.MouseDown() && !CursorOnIsland() && !_pressed)) Unlock();
         };
         // Some com jogo, vídeo ou apresentação em tela cheia e volta quando eles saem.
         _fullscreenWatch.Tick += (_, _) =>
@@ -113,6 +113,15 @@ public partial class IslandWindow : Window
         var p = Forms.Cursor.Position;
         var dpi = VisualTreeHelper.GetDpi(this);
         return new Point(p.X / dpi.DpiScaleX, p.Y / dpi.DpiScaleY);
+    }
+
+    // O WPF manda MouseLeave falso quando a ilha muda de tamanho sob o cursor parado (e IsMouseOver
+    // fica errado até o próximo movimento): a posição real do cursor decide.
+    bool CursorOnIsland()
+    {
+        var c = Forms.Cursor.Position;
+        var p = Island.PointFromScreen(new Point(c.X, c.Y));
+        return p.X >= 0 && p.Y >= 0 && p.X < Island.ActualWidth && p.Y < Island.ActualHeight;
     }
 
     double ScreenTopDip() =>
