@@ -202,10 +202,14 @@ public partial class IslandWindow : Window
         if (_open == open) return;
         _open = open;
         if (open) FitOpenHeight();
-        BeginAnimation(OpennessProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(250))
-        {
-            EasingFunction = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut },
-        });
+        // "Efeitos de animação" desligado no Windows: abre e fecha sem animar.
+        BeginAnimation(OpennessProperty, SystemParameters.ClientAreaAnimation
+            ? new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(250))
+            {
+                EasingFunction = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut },
+            }
+            : null);
+        if (!SystemParameters.ClientAreaAnimation) SetValue(OpennessProperty, open ? 1.0 : 0.0);
     }
 
     void ApplyOpenness()
