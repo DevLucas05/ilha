@@ -4,11 +4,11 @@
         Title="Ilha" Width="440" Height="480"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
-        FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True">
+        FontFamily="{DynamicResource IlhaFont}" UseLayoutRounding="True">
     <Window.Resources>
         <!-- Botões da ilha: só o conteúdo, sem moldura. A ilha nunca tem foco, então sem foco visual. -->
         <Style TargetType="Button">
-            <Setter Property="Foreground" Value="#F5F5F5"/>
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
             <Setter Property="Padding" Value="10,4"/>

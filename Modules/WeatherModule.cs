@@ -49,7 +49,7 @@ sealed class WeatherModule : IIslandModule
         _city.CaretBrush = Ui.Text;
         _city.BorderThickness = new Thickness(0);
         _city.Padding = new Thickness(8, 4, 8, 4);
-        _city.FontFamily = Ui.TextFont;
+        Ui.WithFont(_city);
         _city.FontSize = 12;
         _city.Width = 160;
         _city.HorizontalAlignment = HorizontalAlignment.Right;

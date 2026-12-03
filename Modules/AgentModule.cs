@@ -109,7 +109,7 @@ sealed class AgentModule : IIslandModule
         _input = new TextBox
         {
             Background = Brushes.Transparent, Foreground = Ui.Text, CaretBrush = Ui.Text, BorderThickness = new Thickness(0),
-            Padding = new Thickness(8, 7, 8, 7), FontSize = 13, FontFamily = Ui.TextFont, FocusVisualStyle = null,
+            Padding = new Thickness(8, 7, 8, 7), FontSize = 13, FocusVisualStyle = null,
         };
         _placeholder.Text = "Pergunte ao Claude…";
         _placeholder.Margin = new Thickness(11, 0, 0, 0);
@@ -176,7 +176,7 @@ sealed class AgentModule : IIslandModule
     {
         var line = new TextBlock
         {
-            Text = text, Foreground = color, FontSize = size, FontFamily = Ui.TextFont,
+            Text = text, Foreground = color, FontSize = size,
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 2, 8),
         };
         _transcript.Children.Add(line);

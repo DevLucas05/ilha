@@ -33,7 +33,7 @@ sealed class NotesModule : IIslandModule
         _input.CaretBrush = Ui.Text;
         _input.BorderThickness = new Thickness(0);
         _input.Padding = new Thickness(8, 7, 8, 7);
-        _input.FontFamily = Ui.TextFont;
+        Ui.WithFont(_input);
         _input.FontSize = 13;
         _input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Add(); } };
         _placeholder.Text = "Nova nota…";
@@ -76,7 +76,7 @@ sealed class NotesModule : IIslandModule
         _list.Children.Clear();
         foreach (var note in _notes)
         {
-            var text = new TextBlock { Text = note, Foreground = Ui.Text, FontSize = 13, FontFamily = Ui.TextFont, TextWrapping = TextWrapping.Wrap, Cursor = Cursors.Hand, ToolTip = "Clique para copiar" };
+            var text = new TextBlock { Text = note, Foreground = Ui.Text, FontSize = 13, TextWrapping = TextWrapping.Wrap, Cursor = Cursors.Hand, ToolTip = "Clique para copiar" };
             text.MouseLeftButtonUp += (_, e) => { try { Clipboard.SetText(note); } catch (System.Runtime.InteropServices.COMException) { } e.Handled = true; };
             text.MouseLeftButtonDown += (_, e) => e.Handled = true;   // não vira arraste nem trava da ilha
             var remove = Ui.Button("", 10, () => { _notes.Remove(note); Save(); Rebuild(); });

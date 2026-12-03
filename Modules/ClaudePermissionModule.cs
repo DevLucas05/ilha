@@ -56,7 +56,7 @@ sealed class ClaudePermissionModule : IIslandModule
         _detail.MaxHeight = 48;
         _detail.Margin = new Thickness(0, 4, 0, 8);
         var allow = Ui.Button("Permitir", 12, () => Answer("allow"), text: true);
-        allow.Background = Ui.Text;
+        allow.Background = Ui.Accent;
         allow.Foreground = Brushes.Black;
         var deny = Ui.Button("Negar", 12, () => Answer("deny"), text: true);
         var terminal = Ui.Button("No terminal", 12, () => Answer("ask"), text: true);

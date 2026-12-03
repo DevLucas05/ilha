@@ -62,7 +62,7 @@ sealed class MixerModule : IIslandModule
             var name = Ui.Label(12, Ui.Text);
             name.Text = app.Name;
             name.Width = 120;
-            var bar = new ScrubBar(Ui.Text) { Margin = new Thickness(8, 0, 4, 0) };
+            var bar = new ScrubBar(Ui.Accent) { Margin = new Thickness(8, 0, 4, 0) };
             bar.Changed += v => Safe(() => _shown[index].App.SetVolume((float)v));
             var mute = Ui.Button(SpeakerGlyph, 12, () => Safe(() => _shown[index].App.SetMute(!_shown[index].App.Muted)));
             DockPanel.SetDock(name, Dock.Left);

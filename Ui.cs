@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 
 namespace Ilha;
@@ -52,13 +54,43 @@ sealed class ScrubBar : Grid
 /// <summary>Peças de interface repetidas entre os módulos.</summary>
 static class Ui
 {
-    public static readonly Brush Text = Gray(0xF5), Dim = Gray(0xB4);
+    // Cores da personalização: pincéis compartilhados e não congelados; ApplyTheme muda a cor e a ilha inteira acompanha.
+    public static readonly SolidColorBrush Text = new(Color.FromRgb(0xF5, 0xF5, 0xF5)), Dim = new(Color.FromRgb(0xB4, 0xB4, 0xB4)),
+        Accent = new(Color.FromRgb(0xF5, 0xF5, 0xF5));
+
+    /// <summary>Recurso dinâmico da fonte do texto (Ui.WithFont, IslandWindow.xaml). FontFamily não é Freezable: o recurso não a congela.</summary>
+    public const string FontKey = "IlhaFont";
 
     /// <summary>Fundo de botões, trilhos de barra e capa vazia: branco translúcido, que aparece sobre o vidro claro ou escuro.</summary>
     public static readonly Brush Track = Frozen(new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)));
 
     static Brush Frozen(SolidColorBrush b) { b.Freeze(); return b; }
-    public static readonly FontFamily TextFont = new("Segoe UI Variable Text, Segoe UI");
+
+    static Ui() => Debug.Assert(Dimmed(Color.FromRgb(0xF5, 0xF5, 0xF5)) == Color.FromRgb(0xB4, 0xB4, 0xB4));
+
+    /// <summary>Aplica a fonte e as cores das Configurações. Roda no início e a cada Settings.Changed.</summary>
+    public static void ApplyTheme()
+    {
+        Text.Color = Rgb(Settings.TextColor);
+        Dim.Color = Dimmed(Text.Color);
+        Accent.Color = Rgb(Settings.AccentColor);
+        var resources = Application.Current.Resources;
+        // Trocar o recurso refaz o layout de tudo: só quando a fonte mudou (os sliders disparam Changed a cada passo).
+        string font = Settings.FontName + ", Segoe UI";
+        if ((resources[FontKey] as FontFamily)?.Source != font) resources[FontKey] = new FontFamily(font);
+    }
+
+    public static Color Rgb(int rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+
+    // Texto secundário: a mesma cor do texto, mais apagada (0xF5 vira 0xB4, como era antes).
+    static Color Dimmed(Color c) => Color.FromRgb((byte)(c.R * 0.735), (byte)(c.G * 0.735), (byte)(c.B * 0.735));
+
+    /// <summary>Faz o elemento usar a fonte escolhida nas Configurações, mudando na hora.</summary>
+    public static T WithFont<T>(T element) where T : FrameworkElement
+    {
+        element.SetResourceReference(TextElement.FontFamilyProperty, FontKey);
+        return element;
+    }
 
     public static Brush Gray(byte v)
     {
@@ -95,7 +127,7 @@ static class Ui
     public static Button Button(string content, double size, Action onClick, bool text = false)
     {
         var b = new Button { Content = content, FontSize = size };
-        if (text) { b.FontFamily = TextFont; b.Background = Track; }
+        if (text) { WithFont(b); b.Background = Track; }
         b.Click += (_, _) => onClick();
         return b;
     }

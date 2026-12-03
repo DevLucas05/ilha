@@ -41,6 +41,9 @@ public partial class IslandWindow : Window
     public IslandWindow(IReadOnlyList<IIslandModule> modules)
     {
         InitializeComponent();
+        // Cor do texto e dos botões (o estilo no XAML liga no Foreground da janela). Valor local, não recurso:
+        // num ResourceDictionary o WPF congela o pincel e a cor não muda mais.
+        Foreground = Ui.Text;
         _modules = modules;
         foreach (var m in modules)
         {
@@ -117,7 +120,7 @@ public partial class IslandWindow : Window
         foreach (var m in _active)
             CompactDots.Children.Add(new System.Windows.Shapes.Ellipse
             {
-                Width = 4, Height = 4, Margin = new Thickness(2, 0, 2, 0), Fill = m == shown ? Ui.Text : Ui.Track,
+                Width = 4, Height = 4, Margin = new Thickness(2, 0, 2, 0), Fill = m == shown ? Ui.Accent : Ui.Track,
             });
     }
 
@@ -237,9 +240,12 @@ public partial class IslandWindow : Window
 
     bool CompositionTarget_Inertia => _velocity.Length > 0.02;
 
-    // Configurações: atrasos do hover e tamanho (escala o conteúdo e a janela juntos, mantendo o centro).
+    // Configurações: atrasos do hover, tamanho (escala o conteúdo e a janela juntos, mantendo o centro) e fundo.
+    // Fonte e cores do texto vêm de Ui.ApplyTheme.
     void ApplySettings()
     {
+        _solid.Color = Ui.Rgb(Settings.BackgroundColor);
+        _solidBackground = Settings.SolidBackground;
         _openDelay.Interval = TimeSpan.FromMilliseconds(Math.Max(1, Settings.OpenDelayMs));
         _closeDelay.Interval = TimeSpan.FromMilliseconds(Settings.CloseDelayMs);
         double s = Settings.ScalePercent / 100.0, center = Left + Width / 2;
@@ -285,7 +291,7 @@ public partial class IslandWindow : Window
             _glassTick.Tick += (_, _) => RefreshGlass(hwnd);
             _glassTick.Start();
         }
-        else Island.Background = Brushes.Black;
+        else Island.Background = _solid;
     }
 
     void Island_MouseEnter(object sender, MouseEventArgs e)
@@ -603,15 +609,16 @@ public partial class IslandWindow : Window
     void RefreshGlass(IntPtr hwnd)
     {
         if (!IsVisible) return;   // escondida em tela cheia: nada para mostrar
-        if (_lightGraphics)
+        if (_lightGraphics || _solidBackground)
         {
-            if (Island.Background != Brushes.Black) { Island.Background = Brushes.Black; Backdrop.Source = null; }
+            if (Island.Background != _solid) { Island.Background = _solid; Backdrop.Source = null; }
             return;
         }
         if (Island.Background != _tint) Island.Background = _tint;
         var r = Native.WindowRect(hwnd);
-        if (_backdrop.Capture(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) && Backdrop.Source != _backdrop.Bitmap)
-            Backdrop.Source = _backdrop.Bitmap;
+        // Capture devolve false com a tela igual; voltando do fundo sólido a imagem pode estar desligada, então confere sempre.
+        _backdrop.Capture(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+        if (Backdrop.Source != _backdrop.Bitmap) Backdrop.Source = _backdrop.Bitmap;
 
         // Película adaptativa, como o vidro do iPhone: fundo claro atrás da ilha pede película mais escura
         // para o texto claro continuar legível (42% sobre preto, 87% sobre branco), com transição suave.
@@ -620,14 +627,17 @@ public partial class IslandWindow : Window
         const int k = ScreenBackdrop.Scale;
         double light = _backdrop.Luminance((int)(tl.X - r.Left) / k, (int)(tl.Y - r.Top) / k, (int)(br.X - tl.X) / k, (int)(br.Y - tl.Y) / k);
         _tintAlpha += (0.42 + 0.45 * light - _tintAlpha) * 0.35;
-        _tint.Color = Color.FromArgb((byte)(255 * _tintAlpha), 0, 0, 0);
+        // A película tem a cor de fundo escolhida nas Configurações (preto por padrão).
+        var c = _solid.Color;
+        _tint.Color = Color.FromArgb((byte)(255 * _tintAlpha), c.R, c.G, c.B);
     }
 
-    readonly SolidColorBrush _tint = new(Color.FromArgb(0x66, 0, 0, 0));
+    readonly SolidColorBrush _tint = new(Color.FromArgb(0x66, 0, 0, 0)), _solid = new(Colors.Black);
     double _tintAlpha = 0.4;
+    bool _solidBackground;
 
     // Gráficos leves, como no Atoll: sem aceleração de vídeo ou com a economia de energia do Windows ligada,
-    // a ilha para de copiar a tela e fica preta; volta ao vidro quando a condição sai.
+    // a ilha para de copiar a tela e fica na cor sólida do fundo; volta ao vidro quando a condição sai.
     bool _lightGraphics;
 
     void WatchLightGraphics()

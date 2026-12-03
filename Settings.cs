@@ -18,16 +18,26 @@ static class Settings
     /// <summary>Programas (nome do processo, sem .exe) em que a ilha some, além da tela cheia.</summary>
     public static string[] HideIn
     {
-        get
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(Key);
-            return (key?.GetValue("HideIn") as string ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        }
-        set
-        {
-            using (var key = Registry.CurrentUser.CreateSubKey(Key)) key.SetValue("HideIn", string.Join(", ", value));
-            Changed?.Invoke();
-        }
+        get => Get("HideIn", "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        set => Set("HideIn", string.Join(", ", value));
+    }
+
+    // ---- aparência (cores em 0xRRGGBB)
+
+    public static string FontName { get => Get("FontName", "Segoe UI Variable Text"); set => Set("FontName", value); }
+    public static int TextColor { get => Get("TextColor", 0xF5F5F5); set => Set("TextColor", value); }
+    public static int AccentColor { get => Get("AccentColor", 0xF5F5F5); set => Set("AccentColor", value); }
+    public static int BackgroundColor { get => Get("BackgroundColor", 0x000000); set => Set("BackgroundColor", value); }
+    /// <summary>Fundo de cor sólida em vez do vidro (também não copia a tela, então gasta menos).</summary>
+    public static bool SolidBackground { get => Get("SolidBackground", 0) == 1; set => Set("SolidBackground", value ? 1 : 0); }
+
+    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground"];
+
+    public static void ResetAppearance()
+    {
+        using (var key = Registry.CurrentUser.CreateSubKey(Key))
+            foreach (var name in Appearance) key.DeleteValue(name, throwOnMissingValue: false);
+        Changed?.Invoke();
     }
 
     /// <summary>Nome do processo da janela em primeiro plano (sem .exe), ou "" se não der para saber.</summary>
@@ -38,13 +48,13 @@ static class Settings
         catch (ArgumentException) { return ""; }
     }
 
-    static int Get(string name, int fallback)
+    static T Get<T>(string name, T fallback)
     {
         using var key = Registry.CurrentUser.OpenSubKey(Key);
-        return key?.GetValue(name) is int v ? v : fallback;
+        return key?.GetValue(name) is T v ? v : fallback;
     }
 
-    static void Set(string name, int value)
+    static void Set(string name, object value)
     {
         using (var key = Registry.CurrentUser.CreateSubKey(Key)) key.SetValue(name, value);
         Changed?.Invoke();

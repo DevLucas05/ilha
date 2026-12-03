@@ -36,7 +36,7 @@ sealed class VolumeModule : IIslandModule, CoreAudio.IAudioEndpointVolumeCallbac
             Children =
             {
                 new Border { Background = Ui.Track, CornerRadius = new CornerRadius(2) },
-                new Border { Background = Ui.Text, CornerRadius = new CornerRadius(2), RenderTransform = _level },
+                new Border { Background = Ui.Accent, CornerRadius = new CornerRadius(2), RenderTransform = _level },
             },
         };
         _percent.Width = 34;

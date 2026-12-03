@@ -1,5 +1,8 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Markup;
 using System.Windows.Media;
 
 namespace Ilha;
@@ -11,6 +14,22 @@ namespace Ilha;
 sealed class SettingsWindow : Window
 {
     static SettingsWindow? _open;
+
+    // Cores próprias, fora da personalização: uma cor de texto ruim na ilha não pode deixar esta tela ilegível.
+    static readonly Brush Fg = Ui.Gray(0xF5), Muted = Ui.Gray(0xB4), Ring = Ui.Gray(0x55);
+
+    static readonly (string Name, int Rgb)[] TextColors =
+        [("Branco", 0xF5F5F5), ("Gelo", 0xDCE8FF), ("Creme", 0xFFF0D6), ("Menta", 0xD6FFE9), ("Rosa", 0xFFDDE7), ("Lavanda", 0xE6DDFF)];
+    static readonly (string Name, int Rgb)[] AccentColors =
+        [("Branco", 0xF5F5F5), ("Laranja", 0xFF9F0A), ("Amarelo", 0xFFD60A), ("Verde", 0x30D158), ("Ciano", 0x64D2FF), ("Azul", 0x0A84FF), ("Roxo", 0xBF5AF2), ("Rosa", 0xFF375F)];
+    static readonly (string Name, int Rgb)[] BackgroundColors =
+        [("Preto", 0x000000), ("Grafite", 0x1C1C1E), ("Azul-noite", 0x0A1A33), ("Floresta", 0x0B2A1E), ("Vinho", 0x330A16), ("Ameixa", 0x24103A), ("Café", 0x2A1C10)];
+
+    // Bolinha de cor: o Button dá teclado (Tab + Espaço) e leitor de tela; o modelo só desenha o círculo.
+    static readonly ControlTemplate SwatchTemplate = (ControlTemplate)XamlReader.Parse(
+        "<ControlTemplate TargetType='Button' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+        "<Border Width='26' Height='26' CornerRadius='13' BorderThickness='2' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}'/>" +
+        "</ControlTemplate>");
 
     public static void ShowOrFocus()
     {
@@ -26,20 +45,49 @@ sealed class SettingsWindow : Window
         Title = "Ilha — Configurações";
         Width = 420;
         SizeToContent = SizeToContent.Height;
+        MaxHeight = SystemParameters.WorkArea.Height - 40;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1E));
-        Foreground = Ui.Text;
-        FontFamily = Ui.TextFont;
+        Foreground = Fg;
+        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");   // janela comum: não segue a fonte da ilha
 
         var panel = new StackPanel { Margin = new Thickness(20) };
+
+        panel.Children.Add(Header("Aparência", first: true));
+        panel.Children.Add(Caption("Fonte"));
+        var preview = new TextBlock { Text = "PROTAGONISTAS · 12:34 · Ação e coração", FontSize = 15, Foreground = Fg, Margin = new Thickness(0, 2, 0, 0) };
+        var fonts = new ComboBox
+        {
+            ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().Order().ToList(),
+            SelectedItem = Settings.FontName, Margin = new Thickness(0, 4, 0, 0),
+        };
+        AutomationProperties.SetName(fonts, "Fonte");
+        void ShowFont(string name) => preview.FontFamily = new FontFamily(name + ", Segoe UI");
+        ShowFont(Settings.FontName);
+        fonts.SelectionChanged += (_, _) => { if (fonts.SelectedItem is string f) { Settings.FontName = f; ShowFont(f); } };
+        panel.Children.Add(fonts);
+        panel.Children.Add(preview);
+
+        panel.Children.Add(Swatches("Cor do texto", TextColors, () => Settings.TextColor, v => Settings.TextColor = v));
+        panel.Children.Add(Swatches("Cor de destaque (barras de volume, botão Permitir)", AccentColors, () => Settings.AccentColor, v => Settings.AccentColor = v));
+        panel.Children.Add(Swatches("Cor do fundo", BackgroundColors, () => Settings.BackgroundColor, v => Settings.BackgroundColor = v));
+        var solid = new CheckBox { Content = "Fundo sólido em vez de vidro", Foreground = Fg, IsChecked = Settings.SolidBackground, Margin = new Thickness(0, 8, 0, 4) };
+        solid.Click += (_, _) => Settings.SolidBackground = solid.IsChecked == true;
+        panel.Children.Add(solid);
+        panel.Children.Add(Hint("No vidro, a cor do fundo tinge a película. Sólido também gasta menos, porque a ilha para de copiar a tela."));
+        var reset = new Button { Content = "Restaurar a aparência padrão", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 10, 0, 0) };
+        reset.Click += (_, _) => { Settings.ResetAppearance(); Close(); ShowOrFocus(); };   // reabre para os controles mostrarem o padrão
+        panel.Children.Add(reset);
+
+        panel.Children.Add(Header("Comportamento"));
         panel.Children.Add(Slider("Abrir ao passar o mouse depois de", "ms", 0, 800, Settings.OpenDelayMs, v => Settings.OpenDelayMs = v));
         panel.Children.Add(Slider("Fechar depois que o cursor sai", "ms", 100, 1500, Settings.CloseDelayMs, v => Settings.CloseDelayMs = v));
         panel.Children.Add(Slider("Tamanho da ilha", "%", 80, 130, Settings.ScalePercent, v => Settings.ScalePercent = v));
 
         var perApp = new CheckBox
         {
-            Content = "Lembrar uma posição para cada programa em primeiro plano", Foreground = Ui.Text, IsChecked = Settings.PerAppPosition,
+            Content = "Lembrar uma posição para cada programa em primeiro plano", Foreground = Fg, IsChecked = Settings.PerAppPosition,
             Margin = new Thickness(0, 8, 0, 4),
         };
         perApp.Click += (_, _) => Settings.PerAppPosition = perApp.IsChecked == true;
@@ -51,12 +99,15 @@ sealed class SettingsWindow : Window
         hideIn.LostFocus += (_, _) => Settings.HideIn = hideIn.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         panel.Children.Add(hideIn);
         panel.Children.Add(Hint("Ex.: Teams, obs64. Em tela cheia (jogo, vídeo) ela já some sozinha."));
-        Content = panel;
+        Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
-    static TextBlock Caption(string text) => new() { Text = text, Foreground = Ui.Text, Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap };
+    static TextBlock Header(string text, bool first = false) =>
+        new() { Text = text, Foreground = Fg, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, first ? 0 : 22, 0, 0) };
 
-    static TextBlock Hint(string text) => new() { Text = text, Foreground = Ui.Dim, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+    static TextBlock Caption(string text) => new() { Text = text, Foreground = Fg, Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap };
+
+    static TextBlock Hint(string text) => new() { Text = text, Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap };
 
     static FrameworkElement Slider(string label, string unit, int min, int max, int value, Action<int> save)
     {
@@ -64,5 +115,29 @@ sealed class SettingsWindow : Window
         var slider = new Slider { Minimum = min, Maximum = max, Value = value, TickFrequency = 10, IsSnapToTickEnabled = true, Margin = new Thickness(0, 4, 0, 0) };
         slider.ValueChanged += (_, e) => { caption.Text = $"{label}: {(int)e.NewValue} {unit}"; save((int)e.NewValue); };
         return new StackPanel { Children = { caption, slider } };
+    }
+
+    // Uma fileira de cores prontas e "Outra…" (o seletor de cores do Windows); a escolhida ganha o anel claro.
+    static FrameworkElement Swatches(string label, (string Name, int Rgb)[] presets, Func<int> get, Action<int> set)
+    {
+        var row = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        void Mark() { foreach (var b in row.Children.OfType<Button>().Where(b => b.Tag is int)) b.BorderBrush = (int)b.Tag == get() ? Fg : Ring; }
+        void Pick(int rgb) { set(rgb); Mark(); }
+        foreach (var (name, rgb) in presets)
+        {
+            var swatch = new Button { Template = SwatchTemplate, Background = new SolidColorBrush(Ui.Rgb(rgb)), Tag = rgb, ToolTip = name, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 6, 4) };
+            AutomationProperties.SetName(swatch, $"{label}: {name}");
+            swatch.Click += (_, _) => Pick(rgb);
+            row.Children.Add(swatch);
+        }
+        var other = new Button { Content = "Outra…", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(2, 0, 0, 4), VerticalAlignment = VerticalAlignment.Center };
+        other.Click += (_, _) =>
+        {
+            using var dialog = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(unchecked((int)0xFF000000) | get()) };
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) Pick(dialog.Color.ToArgb() & 0xFFFFFF);
+        };
+        row.Children.Add(other);
+        Mark();
+        return new StackPanel { Children = { Caption(label), row } };
     }
 }

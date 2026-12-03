@@ -82,7 +82,7 @@ sealed class TimerModule : IIslandModule
         _alarmTime.CaretBrush = Ui.Text;
         _alarmTime.BorderThickness = new Thickness(0);
         _alarmTime.Padding = new Thickness(6, 3, 6, 3);
-        _alarmTime.FontFamily = Ui.TextFont;
+        Ui.WithFont(_alarmTime);
         _alarmTime.FontSize = 12;
         _alarmTime.VerticalContentAlignment = VerticalAlignment.Center;
         _alarmTime.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; StartAlarm(); } };

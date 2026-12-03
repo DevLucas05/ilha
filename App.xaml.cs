@@ -24,6 +24,9 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Fonte e cores da personalização, antes de qualquer módulo criar texto.
+        Ui.ApplyTheme();
+        Settings.Changed += Ui.ApplyTheme;
 #if DEBUG
         // Teste visual: a ilha fica fora das capturas de tela (vidro), então desenha a si mesma num PNG e fecha.
         // Ilha.exe --render saida.png [--page Claude]; ignora a trava de instância única.
@@ -41,6 +44,8 @@ public partial class App : Application
         if (!first) { Shutdown(); return; }
         var island = new IslandWindow(Modules());
         island.Show();
+        // Pincel da personalização num ResourceDictionary ou Style é congelado pelo WPF: a troca de cor derrubaria a ilha.
+        System.Diagnostics.Debug.Assert(!Ui.Text.IsFrozen && !Ui.Dim.IsFrozen && !Ui.Accent.IsFrozen);
         _tray = new Forms.NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
