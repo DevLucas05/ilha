@@ -85,7 +85,8 @@ public partial class IslandWindow : Window
             if (first.PageIcon is { } icon) tab.Content = icon;   // ícone desenhado (ex.: a faísca do Claude)
             tab.Tag = page;
             tab.ToolTip = page;
-            tab.Margin = new Thickness(3, 0, 3, 0);
+            tab.Margin = new Thickness(1, 0, 1, 0);
+            tab.Padding = new Thickness(7, 4, 7, 4);   // 10+ abas: precisam caber nos 356 px da ilha aberta
             _tabs.Children.Add(tab);
         }
         ShowPage(_pages[0]);

@@ -115,10 +115,16 @@ sealed class ShelfModule : IIslandModule
         remove.Padding = new Thickness(6, 2, 6, 2);
         System.Windows.Automation.AutomationProperties.SetName(remove, "Tirar " + name.Text);
         DockPanel.SetDock(remove, Dock.Right);
+        // Alfinete: põe o app, atalho ou pasta no dock (aba Apps).
+        var pin = Ui.Button("", 10, () => { DockModule.Pin(path); Say(name.Text + " está no dock (aba Apps)."); });
+        pin.Padding = new Thickness(6, 2, 6, 2);
+        pin.ToolTip = "Fixar no dock";
+        System.Windows.Automation.AutomationProperties.SetName(pin, "Fixar " + name.Text);
+        DockPanel.SetDock(pin, Dock.Right);
         var row = new DockPanel
         {
             Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand, ToolTip = path,
-            Children = { remove, Icon(path), name },
+            Children = { remove, pin, Icon(path), name },
         };
         Point? press = null;
         row.MouseLeftButtonDown += (_, e) =>
@@ -142,18 +148,7 @@ sealed class ShelfModule : IIslandModule
 
     static FrameworkElement Icon(string path)
     {
-        if (File.Exists(path))
-            try
-            {
-                using var icon = System.Drawing.Icon.ExtractAssociatedIcon(path);
-                if (icon != null)
-                    return new Image
-                    {
-                        Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center,
-                        Source = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()),
-                    };
-            }
-            catch (Exception ex) when (ex is IOException or ArgumentException or System.ComponentModel.Win32Exception) { }
+        if (Native.FileIcon(path) is { } icon) return new Image { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center, Source = icon };
         return new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, Text = Directory.Exists(path) ? "\uE8B7" : "\uE8A5", Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center };
     }
 

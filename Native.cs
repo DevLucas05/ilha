@@ -29,6 +29,65 @@ static class Native
         return GetLastInputInfo(ref info) ? (uint)Environment.TickCount - info.Time : long.MaxValue;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct ShFileInfo
+    {
+        public IntPtr Icon; public int IconIndex; public uint Attributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string DisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string TypeName;
+    }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfo(string path, uint attributes, ref ShFileInfo info, uint size, uint flags);
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+
+    /// <summary>
+    /// Ícone do Windows (32 px) de um arquivo, atalho ou pasta, como no Explorador e sem a setinha de atalho
+    /// (o Icon.ExtractAssociatedIcon põe a seta). null se o Shell não deu ícone.
+    /// </summary>
+    public static System.Windows.Media.ImageSource? FileIcon(string path)
+    {
+        // Atalho: o Windows embute a seta no ícone do .lnk. Usa o ícone para onde ele aponta (IconLocation) ou o do
+        // programa de destino. O destino sozinho engana (Discord aponta para o Update.exe), por isso o IconLocation vem antes.
+        if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) && LinkIcon(path) is { } link && System.IO.File.Exists(link.File))
+        {
+            var large = new IntPtr[1];
+            if (ExtractIconEx(link.File, link.Index, large, IntPtr.Zero, 1) > 0 && large[0] != IntPtr.Zero) return IconImage(large[0]);
+        }
+        var info = new ShFileInfo();
+        if (SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf<ShFileInfo>(), 0x100 /* SHGFI_ICON, grande */) == IntPtr.Zero || info.Icon == IntPtr.Zero) return null;
+        return IconImage(info.Icon);
+    }
+
+    static System.Windows.Media.ImageSource IconImage(IntPtr icon)
+    {
+        try
+        {
+            var image = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icon, System.Windows.Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+            image.Freeze();
+            return image;
+        }
+        finally { DestroyIcon(icon); }
+    }
+
+    // Lê o atalho pelo WScript.Shell (COM do próprio Windows): IconLocation "arquivo,índice", senão o destino.
+    static (string File, int Index)? LinkIcon(string link)
+    {
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            dynamic shortcut = shell.CreateShortcut(link);
+            string location = Environment.ExpandEnvironmentVariables((string)shortcut.IconLocation ?? "");
+            int comma = location.LastIndexOf(',');
+            string iconFile = comma > 0 ? location[..comma] : location;
+            if (iconFile.Length > 0 && System.IO.File.Exists(iconFile))
+                return (iconFile, comma > 0 && int.TryParse(location[(comma + 1)..], out int i) ? i : 0);
+            string target = Environment.ExpandEnvironmentVariables((string)shortcut.TargetPath ?? "");
+            return target.Length > 0 ? (target, 0) : null;
+        }
+        catch (COMException) { return null; }
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern uint ExtractIconEx(string file, int index, IntPtr[] large, IntPtr small, uint count);
+
     [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
 
     /// <summary>Pasta conhecida do Windows (FOLDERID_*), onde o usuário a pôs; null se não houver.</summary>
