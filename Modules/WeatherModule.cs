@@ -32,6 +32,7 @@ sealed class WeatherModule : IIslandModule
     public FrameworkElement ExpandedView { get; }
     public int Priority => 0;
     public string Page => "Clima";
+    public string PageGlyph => "";
     public event Action? Changed;
 
     static WeatherModule()

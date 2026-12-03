@@ -40,6 +40,7 @@ sealed class ClipboardModule : IIslandModule
     public FrameworkElement ExpandedView { get; }
     public int Priority => 0;
     public string Page => "Ferramentas";
+    public string PageGlyph => "";
     public event Action? Changed;
 
     static ClipboardModule() =>

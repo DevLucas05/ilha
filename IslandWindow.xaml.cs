@@ -48,8 +48,10 @@ public partial class IslandWindow : Window
         _pages = modules.Select(m => m.Page).Distinct().ToList();
         foreach (var page in _pages)
         {
-            var tab = Ui.Button(page, 12, () => ShowPage(page), text: true);
+            // Ícone (o nome aparece ao passar o mouse): em texto, mais de cinco abas não cabem na ilha.
+            var tab = Ui.Button(modules.First(m => m.Page == page).PageGlyph, 14, () => ShowPage(page));
             tab.Tag = page;
+            tab.ToolTip = page;
             tab.Margin = new Thickness(3, 0, 3, 0);
             _tabs.Children.Add(tab);
         }

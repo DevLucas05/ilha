@@ -22,4 +22,7 @@ public interface IIslandModule
 
     /// <summary>Aba da ilha aberta em que o ExpandedView aparece. Com mais de uma aba, a ilha mostra o seletor no topo.</summary>
     string Page => "Início";
+
+    /// <summary>Ícone da aba (glifo do Segoe Fluent Icons); vale o do primeiro módulo de cada aba.</summary>
+    string PageGlyph => "";
 }

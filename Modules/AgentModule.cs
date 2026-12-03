@@ -62,6 +62,7 @@ sealed class AgentModule : IIslandModule
     public FrameworkElement ExpandedView { get; }
     public int Priority => _busy ? 30 : _justDone ? 55 : 0;
     public string Page => "Claude";
+    public string PageGlyph => "";
     public event Action? Changed;
 
     static AgentModule()

@@ -32,6 +32,7 @@ sealed class ControlsModule : IIslandModule
     public FrameworkElement ExpandedView { get; }
     public int Priority => 0;
     public string Page => "Controles";
+    public string PageGlyph => "";
     public event Action? Changed;
 
     public ControlsModule()
