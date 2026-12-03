@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -42,9 +43,17 @@ public partial class IslandWindow : Window
         foreach (var m in modules)
         {
             m.ExpandedView.Margin = new Thickness(0, 0, 0, 14);
-            OpenContent.Children.Add(m.ExpandedView);
             m.Changed += OnModuleChanged;
         }
+        _pages = modules.Select(m => m.Page).Distinct().ToList();
+        foreach (var page in _pages)
+        {
+            var tab = Ui.Button(page, 12, () => ShowPage(page), text: true);
+            tab.Tag = page;
+            tab.Margin = new Thickness(3, 0, 3, 0);
+            _tabs.Children.Add(tab);
+        }
+        ShowPage(_pages[0]);
         OnModuleChanged();
         RestorePosition();
         _openDelay.Tick += (_, _) => { _openDelay.Stop(); SetOpen(true); };
@@ -72,6 +81,25 @@ public partial class IslandWindow : Window
     {
         var top = _modules.Where(m => m.Priority > 0).MaxBy(m => m.Priority);
         CompactContent.Content = top?.CompactView;
+        if (_open) FitOpenHeight();
+    }
+
+    // ---- abas da ilha aberta: cada módulo diz a sua (IIslandModule.Page); a última escolhida fica
+
+    readonly List<string> _pages;
+    readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) };
+
+    void ShowPage(string page)
+    {
+        OpenContent.Children.Clear();
+        if (_pages.Count > 1) OpenContent.Children.Add(_tabs);
+        foreach (var m in _modules.Where(m => m.Page == page)) OpenContent.Children.Add(m.ExpandedView);
+        foreach (Button tab in _tabs.Children)
+        {
+            bool current = (string)tab.Tag == page;
+            tab.Background = current ? Ui.Track : Brushes.Transparent;
+            tab.Foreground = current ? Ui.Text : Ui.Dim;
+        }
         if (_open) FitOpenHeight();
     }
 

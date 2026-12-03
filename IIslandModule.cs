@@ -19,4 +19,7 @@ public interface IIslandModule
 
     /// <summary>Prioridade, conteúdo ou tamanho mudou. Sempre disparado na thread da UI.</summary>
     event Action? Changed;
+
+    /// <summary>Aba da ilha aberta em que o ExpandedView aparece. Com mais de uma aba, a ilha mostra o seletor no topo.</summary>
+    string Page => "Início";
 }
