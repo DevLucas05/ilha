@@ -76,6 +76,8 @@ public partial class IslandWindow : Window
             else Show();
         };
         _fullscreenWatch.Start();
+        _cursorWatch.Tick += (_, _) => WatchCursor();
+        _cursorWatch.Start();
         ApplyOpenness();
     }
 
@@ -352,6 +354,60 @@ public partial class IslandWindow : Window
         double top = ScreenTopDip();
         if (Top < top + 12) Top = top;   // perto do topo: encaixa como entalhe
         SavePosition();
+    }
+
+    // ---- ceder ao cursor (Atoll): cursor chegando rápido na ilha compacta está a caminho de outra coisa (abas,
+    // barra de título); ela fica quase invisível e o clique atravessa. Parado 350 ms nela, ou no topo da tela, volta.
+
+    readonly DispatcherTimer _cursorWatch = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly Queue<(long Ms, Point At)> _cursorTrail = new();
+    bool _yielding;
+    long _restSince;
+
+    void WatchCursor()
+    {
+        if (_hwnd == IntPtr.Zero) return;   // a janela ainda não foi criada
+        var p = CursorDip();
+        long now = _clock.ElapsedMilliseconds;
+        _cursorTrail.Enqueue((now, p));
+        while (_cursorTrail.Count > 1 && now - _cursorTrail.Peek().Ms > 120) _cursorTrail.Dequeue();
+        if (_open || _locked || _pressed || !IsVisible) { if (_yielding) StopYield(); return; }
+        var (t0, p0) = _cursorTrail.Peek();
+        double speed = now > t0 ? (p - p0).Length / (now - t0) : 0;   // DIP por ms
+        bool on = CursorOnIsland();
+        if (!_yielding)
+        {
+            if (on && speed > 1.2) StartYield(now);
+            return;
+        }
+        if (!on) { StopYield(); return; }
+        if (speed > 0.05) _restSince = now;
+        if (p.Y <= ScreenTopDip() + 1 || now - _restSince > 350) StopYield();
+    }
+
+    void StartYield(long now)
+    {
+        _yielding = true;
+        _restSince = now;
+        _openDelay.Stop();
+        Native.SetClickThrough(_hwnd, true);
+        FadeContent(0.12, 150);
+    }
+
+    void StopYield()
+    {
+        _yielding = false;
+        Native.SetClickThrough(_hwnd, false);
+        FadeContent(1, 180);
+        if (CursorOnIsland() && !_open) _openDelay.Start();   // descansou nela: segue como um hover normal
+    }
+
+    void FadeContent(double to, int ms)
+    {
+        var root = (UIElement)Content;
+        root.BeginAnimation(OpacityProperty, SystemParameters.ClientAreaAnimation
+            ? new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) : null);
+        if (!SystemParameters.ClientAreaAnimation) root.Opacity = to;
     }
 
     // ---- inércia: solta com velocidade, a ilha desliza e para com atrito

@@ -58,6 +58,13 @@ static class Native
 
     public const int WM_HOTKEY = 0x0312;
 
+    /// <summary>WS_EX_TRANSPARENT: todo clique e movimento do mouse atravessa a janela (ilha cedendo ao cursor).</summary>
+    public static void SetClickThrough(IntPtr hwnd, bool on)
+    {
+        int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+        SetWindowLong(hwnd, GWL_EXSTYLE, on ? ex | 0x20 : ex & ~0x20);
+    }
+
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
 
