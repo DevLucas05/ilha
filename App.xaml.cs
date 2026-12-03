@@ -72,8 +72,10 @@ public partial class App : Application
         hidden.CheckedChanged += (_, _) => island.UserHidden = hidden.Checked;
         island.HiddenChanged += () => hidden.Checked = island.UserHidden;
         var menu = new Forms.ContextMenuStrip();
-        // O mesmo menu abre pelo botão direito na própria ilha, no cursor.
-        island.MenuRequested += () => menu.Show(Forms.Cursor.Position);
+        // As mesmas opções abrem pelo botão direito dentro da própria ilha.
+        island.MenuItems = () => menu.Items.Cast<Forms.ToolStripItem>().Select(i => i is Forms.ToolStripMenuItem m
+            ? (m.Text ?? "", m.CheckOnClick ? m.Checked : (bool?)null, (Action?)m.PerformClick)
+            : ("", null, null));
         menu.Items.Add(hidden);
         menu.Items.Add("Centralizar no topo", null, (_, _) => island.CenterOnTop());
         menu.Items.Add(locked);

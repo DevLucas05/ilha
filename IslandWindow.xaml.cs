@@ -450,8 +450,12 @@ public partial class IslandWindow : Window
 
     bool _userHidden;
 
-    /// <summary>Botão direito na ilha: o App abre o menu no cursor.</summary>
-    public event Action? MenuRequested;
+    /// <summary>
+    /// Opções do botão direito (as mesmas do menu da bandeja, o App liga): texto, marcado (null = não é de marcar)
+    /// e o que fazer; texto vazio é um separador.
+    /// </summary>
+    public Func<IEnumerable<(string Text, bool? Checked, Action? Run)>>? MenuItems { get; set; }
+    bool _menuShown;
 
     /// <summary>A ilha mudou de escondida para visível (ou o contrário) por fora do menu (Ctrl+Alt+O).</summary>
     public event Action? HiddenChanged;
@@ -470,8 +474,37 @@ public partial class IslandWindow : Window
 
     void Island_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
-        MenuRequested?.Invoke();
+        ShowMenu();
         e.Handled = true;
+    }
+
+    // Botão direito: a própria ilha cresce e vira o menu (como no Atoll); Esc ou clique fora fecha.
+    void ShowMenu()
+    {
+        if (MenuItems == null) return;
+        SetTucked(false);
+        var list = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        foreach (var (text, check, run) in MenuItems())
+        {
+            if (text.Length == 0) { list.Children.Add(new Border { Height = 1, Background = Ui.Track, Margin = new Thickness(4, 6, 4, 6) }); continue; }
+            var mark = new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12, Width = 22, Text = check == true ? "" : "", VerticalAlignment = VerticalAlignment.Center };
+            var label = Ui.Label(13, Ui.Text);
+            label.Text = text;
+            label.Width = OpenW - 90;
+            var row = Ui.Button("", 13, () => { Unlock(restoreFocus: true); run?.Invoke(); });
+            row.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, label } };
+            System.Windows.Automation.AutomationProperties.SetName(row, text);
+            row.Padding = new Thickness(10, 6, 10, 6);
+            list.Children.Add(row);
+        }
+        _menuShown = true;
+        OpenContent.Children.Clear();
+        OpenContent.Children.Add(list);
+        _openDelay.Stop();
+        _closeDelay.Stop();
+        _locked = true;
+        _lockWatch.Start();
+        if (_open) FitOpenHeight(); else SetOpen(true);
     }
 
     // ---- teclado: a ilha só pega o foco quando você clica num campo de texto dela, e devolve ao fechar
@@ -645,7 +678,9 @@ public partial class IslandWindow : Window
         _open = open;
         UpdateStatus();
         // Ilha inteligente: abre na aba do que a compacta mostra (timer rodando abre o Timer), com o ativo em cima.
-        if (open) ShowPage(_shown is { Priority: > 1 } activity ? activity.Page : _page);
+        // O menu do botão direito já pôs o conteúdo dele; fechando, as abas voltam.
+        if (open && !_menuShown) ShowPage(_shown is { Priority: > 1 } activity ? activity.Page : _page);
+        if (!open && _menuShown) { _menuShown = false; ShowPage(_page); }
         if (open) FitOpenHeight();
         // "Efeitos de animação" desligado no Windows: abre e fecha sem animar.
         BeginAnimation(OpennessProperty, Ui.Motion
