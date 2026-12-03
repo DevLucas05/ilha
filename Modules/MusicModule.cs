@@ -29,7 +29,11 @@ sealed class MusicModule : IIslandModule
     readonly TextBlock _title = Ui.Label(15, Ui.Text, FontWeights.SemiBold), _artist = Ui.Label(13, Ui.Dim);
     readonly TextBlock _elapsed = Ui.Label(11, Ui.Dim), _remaining = Ui.Label(11, Ui.Dim);
     readonly ScrubBar _progress;
-    readonly Button _playPause, _shuffle, _repeat;
+    readonly Button _playPause, _shuffle, _repeat, _playerMute;
+    const string SpeakerGlyph = "", MuteGlyph = "";
+    readonly ScrubBar _playerVolume = new(Ui.Text);
+    readonly DockPanel _volumeRow;
+    CoreAudio.AppAudio? _playerAudio;
     GlobalSystemMediaTransportControlsSessionManager? _manager;
     Session? _session;
     bool _playing;
@@ -47,6 +51,7 @@ sealed class MusicModule : IIslandModule
         Debug.Assert(Interpolate(TimeSpan.FromSeconds(10), t0, t0.AddSeconds(5), true, TimeSpan.FromSeconds(60)) == TimeSpan.FromSeconds(15));
         Debug.Assert(Interpolate(TimeSpan.FromSeconds(58), t0, t0.AddSeconds(5), true, TimeSpan.FromSeconds(60)) == TimeSpan.FromSeconds(60));
         Debug.Assert(Accent([0, 0, 200, 255]) == Color.FromRgb(230, 0, 0));
+        Debug.Assert(SameApp("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify") && !SameApp("308046B0AF4A39CB", "Firefox"));
     }
 
     public MusicModule()
@@ -87,7 +92,13 @@ sealed class MusicModule : IIslandModule
                 _repeat,
             },
         };
-        ExpandedView = new StackPanel { Visibility = Visibility.Collapsed, Children = { head, bar, times, buttons } };
+        // Volume do próprio player (sessão de áudio do mesmo programa), sem mexer no volume do Windows.
+        _playerVolume.Changed += v => { try { _playerAudio?.SetVolume((float)v); } catch (Exception) { } };
+        _playerMute = Ui.Button(SpeakerGlyph, 12, () => { try { _playerAudio?.SetMute(!_playerAudio.Muted); RefreshPlayerVolume(); } catch (Exception) { } });
+        _playerVolume.Margin = new Thickness(4, 0, 0, 0);
+        DockPanel.SetDock(_playerMute, Dock.Left);
+        _volumeRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed, Children = { _playerMute, _playerVolume } };
+        ExpandedView = new StackPanel { Visibility = Visibility.Collapsed, Children = { head, bar, times, buttons, _volumeRow } };
 
         _tick.Tick += (_, _) => UpdateProgress();
         _ = StartAsync();
@@ -114,6 +125,7 @@ sealed class MusicModule : IIslandModule
     // Sempre pelos objetos de GetSessions(): ela devolve o mesmo objeto por sessão; GetCurrentSession() não.
     void Pick()
     {
+        RefreshPlayerVolume();   // a cada 1 s: o volume do player pode mudar por fora (mixer, o próprio app)
         Session? pick;
         try
         {
@@ -154,6 +166,28 @@ sealed class MusicModule : IIslandModule
     void OnProperties(Session s, MediaPropertiesChangedEventArgs e) => _ui.InvokeAsync(ReadPropertiesAsync);
     void OnPlayback(Session s, PlaybackInfoChangedEventArgs e) => _ui.InvokeAsync(ReadPlayback);
     void OnTimeline(Session s, TimelinePropertiesChangedEventArgs e) => _ui.InvokeAsync(ReadTimeline);
+
+    // A sessão de mídia (AUMID) e a de áudio (processo) são do mesmo app? Spotify: "SpotifyAB.SpotifyMusic_…!Spotify"
+    // contém "Spotify". O Firefox manda um código no lugar do nome: sem par, a linha de volume não aparece.
+    static bool SameApp(string aumid, string process) =>
+        aumid.Length > 0 && process.Length > 0 && aumid.Contains(process, StringComparison.OrdinalIgnoreCase);
+
+    void RefreshPlayerVolume()
+    {
+        string aumid;
+        try { aumid = _session?.SourceAppUserModelId ?? ""; }
+        catch (Exception) { aumid = ""; }
+        try { _playerAudio = CoreAudio.Apps().FirstOrDefault(a => SameApp(aumid, a.Name)); }
+        catch (Exception) { _playerAudio = null; }
+        _volumeRow.Visibility = _playerAudio == null ? Visibility.Collapsed : Visibility.Visible;
+        if (_playerAudio == null) return;
+        try
+        {
+            _playerVolume.Value = _playerAudio.Volume;
+            _playerMute.Content = _playerAudio.Muted ? MuteGlyph : SpeakerGlyph;
+        }
+        catch (Exception) { /* o player fechou no meio */ }
+    }
 
     // Desligado → repetir a lista → repetir a faixa → desligado.
     static MediaPlaybackAutoRepeatMode NextRepeat(MediaPlaybackAutoRepeatMode? mode) => mode switch
