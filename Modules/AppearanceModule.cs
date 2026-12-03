@@ -13,7 +13,7 @@ sealed class AppearanceModule : IIslandModule
     static readonly (string Name, string Family)[] Fonts =
         [("Padrão", "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
-    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating, _auraOn, _auraOff, _seasonsOn, _seasonsOff, _liquidOn, _liquidOff;
+    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating, _aura, _seasons, _liquid;
     readonly List<(Button Button, string Family)> _fonts = [];
     readonly List<(Button Button, string Kind)> _pets = [];
 
@@ -69,17 +69,14 @@ sealed class AppearanceModule : IIslandModule
         _always = Chip("Sempre", () => Settings.AlwaysAnimate = true);
         AddRow("Animações", new WrapPanel { Children = { _followWindows, _always } });
 
-        _auraOn = Chip("Pulsa com o som", () => Settings.Aura = true);
-        _auraOff = Chip("Desligada", () => Settings.Aura = false);
-        AddRow("Aura", new WrapPanel { Children = { _auraOn, _auraOff } });
-
-        _seasonsOn = Chip("Ligadas", () => Settings.Seasons = true);
-        _seasonsOff = Chip("Desligadas", () => Settings.Seasons = false);
-        AddRow("Estações", new WrapPanel { Children = { _seasonsOn, _seasonsOff } });
-
-        _liquidOn = Chip("Líquida", () => Settings.Liquid = true);
-        _liquidOff = Chip("Rígida", () => Settings.Liquid = false);
-        AddRow("Física", new WrapPanel { Children = { _liquidOn, _liquidOff } });
+        // Liga e desliga cada um com um clique (aceso = ligado).
+        _aura = Chip("Aura", () => Settings.Aura = !Settings.Aura);
+        _aura.ToolTip = "A borda da ilha acende com o som que está tocando";
+        _seasons = Chip("Estações", () => Settings.Seasons = !Settings.Seasons);
+        _seasons.ToolTip = "Partículas da estação do ano dentro da ilha compacta";
+        _liquid = Chip("Física líquida", () => Settings.Liquid = !Settings.Liquid);
+        _liquid.ToolTip = "A ilha estica ao ser arrastada e balança ao parar";
+        AddRow("Efeitos", new WrapPanel { Children = { _aura, _seasons, _liquid } });
 
         var pets = new WrapPanel();
         foreach (var (name, value) in new[] { ("Nenhum", ""), ("Bolinha", "Bolinha"), ("Gato", "Gato") })
@@ -115,12 +112,9 @@ sealed class AppearanceModule : IIslandModule
         Light(_solid, solid);
         Light(_notch, !Settings.Floating);
         Light(_floating, Settings.Floating);
-        Light(_seasonsOn, Settings.Seasons);
-        Light(_seasonsOff, !Settings.Seasons);
-        Light(_auraOn, Settings.Aura);
-        Light(_auraOff, !Settings.Aura);
-        Light(_liquidOn, Settings.Liquid);
-        Light(_liquidOff, !Settings.Liquid);
+        Light(_aura, Settings.Aura);
+        Light(_seasons, Settings.Seasons);
+        Light(_liquid, Settings.Liquid);
         Light(_followWindows, !Settings.AlwaysAnimate);
         Light(_always, Settings.AlwaysAnimate);
         foreach (var (button, family) in _fonts) Light(button, family == font);
