@@ -46,7 +46,8 @@
                 MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
                 PreviewMouseLeftButtonDown="Island_PreviewMouseLeftButtonDown"
                 MouseLeftButtonDown="Island_MouseLeftButtonDown" MouseMove="Island_MouseMove"
-                MouseLeftButtonUp="Island_MouseLeftButtonUp" LostMouseCapture="Island_LostMouseCapture">
+                MouseLeftButtonUp="Island_MouseLeftButtonUp" LostMouseCapture="Island_LostMouseCapture"
+                MouseWheel="Island_MouseWheel">
             <Border.BorderBrush>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                     <GradientStop Color="#80FFFFFF" Offset="0"/>
@@ -57,6 +58,9 @@
             </Border.BorderBrush>
             <Grid ClipToBounds="True">
                 <ContentControl x:Name="CompactContent" Margin="12,0" Focusable="False"/>
+                <!-- Um pontinho por atividade quando há mais de uma; a roda do mouse alterna entre elas. -->
+                <StackPanel x:Name="CompactDots" Orientation="Horizontal" HorizontalAlignment="Center"
+                            VerticalAlignment="Top" Margin="0,26,0,0" IsHitTestVisible="False"/>
                 <StackPanel x:Name="OpenContent" VerticalAlignment="Top" Margin="22,16,22,0"/>
             </Grid>
         </Border>

@@ -81,11 +81,41 @@ public partial class IslandWindow : Window
 
     // ---- módulos: a janela só conhece IIslandModule
 
+    // Atividades = módulos com algo a mostrar além do relógio (prioridade > 1), da mais importante para a menos.
+    List<IIslandModule> _active = [];
+    IIslandModule? _chosen;   // escolhida pela roda do mouse; vale até algo mudar
+
     void OnModuleChanged()
     {
-        var top = _modules.Where(m => m.Priority > 0).MaxBy(m => m.Priority);
-        CompactContent.Content = top?.CompactView;
+        _active = _modules.Where(m => m.Priority > 1).OrderByDescending(m => m.Priority).ToList();
+        var top = _active.FirstOrDefault() ?? _modules.Where(m => m.Priority > 0).MaxBy(m => m.Priority);
+        // Alerta (prioridade ≥ 90: volume, Caps Lock, fim do timer) passa por cima da escolha da roda.
+        var shown = _chosen != null && _active.Contains(_chosen) && (top?.Priority ?? 0) < 90 ? _chosen : top;
+        if (shown != _chosen) _chosen = null;
+        ShowCompact(shown);
         if (_open) FitOpenHeight();
+    }
+
+    void ShowCompact(IIslandModule? shown)
+    {
+        CompactContent.Content = shown?.CompactView;
+        CompactDots.Children.Clear();
+        if (_active.Count < 2) return;
+        foreach (var m in _active)
+            CompactDots.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 4, Height = 4, Margin = new Thickness(2, 0, 2, 0), Fill = m == shown ? Ui.Text : Ui.Track,
+            });
+    }
+
+    void Island_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_open || _active.Count < 2) return;   // aberta, a roda rola o conteúdo
+        int i = _active.FindIndex(m => m.CompactView == CompactContent.Content);
+        i = (Math.Max(i, 0) + (e.Delta < 0 ? 1 : -1) + _active.Count) % _active.Count;
+        _chosen = _active[i];
+        ShowCompact(_chosen);
+        e.Handled = true;
     }
 
     // ---- abas da ilha aberta: cada módulo diz a sua (IIslandModule.Page); a última escolhida fica
@@ -399,7 +429,7 @@ public partial class IslandWindow : Window
         double r = Lerp(CompactR, OpenR, p);
         Island.CornerRadius = new CornerRadius(0, 0, r, r);
         Glass.Clip = NotchShape((Width - Island.Width) / 2, Island.Width, Island.Height, r);
-        CompactContent.Opacity = Math.Clamp(1 - p * 2, 0, 1);
+        CompactContent.Opacity = CompactDots.Opacity = Math.Clamp(1 - p * 2, 0, 1);
         OpenContent.Opacity = Math.Clamp(p * 2 - 1, 0, 1);
         // Fechada, o conteúdo aberto (progresso, timer, CPU) não é desenhado: cada quadro redesenha a
         // janela transparente inteira. Hidden ainda é medido, então FitOpenHeight continua certo.
