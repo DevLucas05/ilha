@@ -28,4 +28,10 @@ public interface IIslandModule
 
     /// <summary>Ícone desenhado da aba (quando a fonte de ícones não tem); se houver, substitui o PageGlyph.</summary>
     FrameworkElement? PageIcon => null;
+
+    /// <summary>Aceita arquivos soltos na ilha? A janela abre na aba dele enquanto se arrasta e entrega no soltar.</summary>
+    bool AcceptsFiles => false;
+
+    /// <summary>Arquivos soltos na ilha (caminhos completos), quando <see cref="AcceptsFiles"/>.</summary>
+    void TakeFiles(string[] files) { }
 }

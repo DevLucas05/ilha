@@ -91,6 +91,7 @@ public partial class IslandWindow : Window
         ShowPage(_pages[0]);
         _deferred.Tick += (_, _) => { _deferred.Stop(); OnModuleChanged(); };
         ((Grid)Island.Child).Children.Insert(0, _handleBar);   // a alça, por baixo do conteúdo
+        WireFileDrop();
         UpdateStatus();
         HandleAlert.Freeze();
         OnModuleChanged();
@@ -478,6 +479,39 @@ public partial class IslandWindow : Window
         e.Handled = true;
     }
 
+    // Arquivos arrastados para a ilha: ela abre na aba de quem aceita arquivos (a prateleira) enquanto o arraste
+    // passa por cima, e no soltar entrega e fica aberta (travada) para mostrar o resultado.
+    void WireFileDrop()
+    {
+        var taker = _modules.FirstOrDefault(m => m.AcceptsFiles);
+        if (taker == null) return;
+        Island.AllowDrop = true;
+        Island.DragEnter += (_, e) =>
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+            SetTucked(false);
+            _closeDelay.Stop();
+            SetOpen(true);
+            ShowPage(taker.Page);
+            FitOpenHeight();
+        };
+        Island.DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        Island.DragLeave += (_, _) => { if (!_locked) _closeDelay.Start(); };   // o tick confere se o cursor saiu mesmo
+        Island.Drop += (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
+            // O Drop chega dentro de uma chamada síncrona do OLE vinda do outro programa: devolve na hora e trabalha
+            // depois. Montar a lista aqui (ícones do Shell) travava a ilha e quem arrastava.
+            Dispatcher.BeginInvoke(() => taker.TakeFiles(files));
+            _locked = true;
+            _lockWatch.Start();
+        };
+    }
+
     // Botão direito: a própria ilha cresce e vira o menu (como no Atoll); Esc ou clique fora fecha.
     void ShowMenu()
     {
@@ -518,6 +552,12 @@ public partial class IslandWindow : Window
              d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
             if (d is TextBox) { TakeKeyboard(); return; }
     }
+
+    /// <summary>
+    /// Põe a ilha em primeiro plano por um instante (até perder o foco). Para o painel Compartilhar do Windows, que
+    /// só aparece para a janela da frente e ignora em silêncio uma janela que nunca pega o foco.
+    /// </summary>
+    public void TakeFocus() => TakeKeyboard();
 
     void TakeKeyboard()
     {
@@ -586,7 +626,8 @@ public partial class IslandWindow : Window
         bool on = CursorOnIsland();
         if (!_yielding)
         {
-            if (on && speed > 1.2) StartYield(now);
+            // Botão esquerdo apertado = arrastando algo (um arquivo para a prateleira): a ilha não cede.
+            if (on && speed > 1.2 && !Native.KeyDown(0x01)) StartYield(now);
             return;
         }
         if (!on) { StopYield(); return; }
