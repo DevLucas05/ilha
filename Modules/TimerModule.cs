@@ -43,6 +43,8 @@ sealed class TimerModule : IIslandModule
 
     public FrameworkElement CompactView { get; }
     public FrameworkElement ExpandedView { get; }
+    public string Page => "Timer";
+    public string PageGlyph => TimerGlyph;
     public int Priority => _state switch
     {
         State.Done => 95,
