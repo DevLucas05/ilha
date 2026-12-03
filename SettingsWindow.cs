@@ -127,6 +127,10 @@ sealed class SettingsWindow : Window
         perApp.Click += (_, _) => Settings.PerAppPosition = perApp.IsChecked == true;
         panel.Children.Add(perApp);
         panel.Children.Add(Hint("Ligado: arrastar a ilha com um programa na frente guarda o lugar só para ele."));
+        var follow = new CheckBox { Content = "Ir para o monitor onde está o cursor", Foreground = Fg, IsChecked = Settings.FollowCursor, Margin = new Thickness(0, 8, 0, 4) };
+        follow.Click += (_, _) => Settings.FollowCursor = follow.IsChecked == true;
+        panel.Children.Add(follow);
+        panel.Children.Add(Hint("Com mais de um monitor: a ilha muda de tela junto com o mouse, no mesmo lugar relativo."));
 
         panel.Children.Add(Caption("Esconder a ilha nestes programas (nome do processo, separados por vírgula)"));
         var hideIn = new TextBox { Text = string.Join(", ", Settings.HideIn), Margin = new Thickness(0, 4, 0, 4), Padding = new Thickness(4) };

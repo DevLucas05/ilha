@@ -14,6 +14,8 @@ static class Settings
     public static int CloseDelayMs { get => Get("CloseDelayMs", 400); set => Set("CloseDelayMs", value); }
     public static int ScalePercent { get => Math.Clamp(Get("ScalePercent", 100), 80, 130); set => Set("ScalePercent", value); }
     public static bool PerAppPosition { get => Get("PerAppPosition", 0) == 1; set => Set("PerAppPosition", value ? 1 : 0); }
+    /// <summary>Com mais de um monitor: a ilha vai para o monitor onde está o cursor.</summary>
+    public static bool FollowCursor { get => Get("FollowCursor", 0) == 1; set => Set("FollowCursor", value ? 1 : 0); }
 
     /// <summary>Programas (nome do processo, sem .exe) em que a ilha some, além da tela cheia.</summary>
     public static string[] HideIn

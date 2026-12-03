@@ -115,6 +115,7 @@ public partial class IslandWindow : Window
             bool hide = _userHidden || Native.FullscreenInFront() ||
                 Settings.HideIn.Contains(front, StringComparer.OrdinalIgnoreCase);
             FollowFrontApp(front);
+            FollowCursorScreen();
             if (hide == !IsVisible) return;
             if (hide) { Unlock(restoreFocus: false); Hide(); }
             else Show();
@@ -296,6 +297,27 @@ public partial class IslandWindow : Window
     }
 
     bool CompositionTarget_Inertia => _velocity.Length > 0.02;
+
+    static IslandWindow() =>
+        System.Diagnostics.Debug.Assert(MapToScreen(new(0, 0, 1920, 1080), new(1920, -200, 2560, 1440), 960, 0) == (3200, -200));
+
+    // Seguir o monitor do cursor (Configurações): o cursor foi para outro monitor, a ilha vai junto, no mesmo
+    // ponto relativo (mesma fração da largura, mesma distância do topo).
+    void FollowCursorScreen()
+    {
+        if (!Settings.FollowCursor || _pressed || _open || CompositionTarget_Inertia || _hwnd == IntPtr.Zero) return;
+        var cursorScreen = Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds;
+        var r = Native.WindowRect(_hwnd);
+        int w = r.Right - r.Left;
+        var islandScreen = Forms.Screen.FromRectangle(new System.Drawing.Rectangle(r.Left, r.Top, w, r.Bottom - r.Top)).Bounds;
+        if (cursorScreen == islandScreen) return;
+        var (x, y) = MapToScreen(islandScreen, cursorScreen, r.Left + w / 2, r.Top);
+        Native.Move(_hwnd, x - w / 2, y);
+    }
+
+    /// <summary>O mesmo ponto relativo noutra tela, em pixels físicos: o centro na mesma fração da largura, o topo à mesma distância.</summary>
+    static (int X, int Y) MapToScreen(System.Drawing.Rectangle from, System.Drawing.Rectangle to, int centerX, int top) =>
+        ((int)Math.Round(to.Left + (centerX - from.Left) / (double)from.Width * to.Width), to.Top + Math.Clamp(top - from.Top, 0, to.Height - 1));
 
     // Configurações: atrasos do hover, tamanho (escala o conteúdo e a janela juntos, mantendo o centro) e fundo.
     // Fonte e cores do texto vêm de Ui.ApplyTheme.
