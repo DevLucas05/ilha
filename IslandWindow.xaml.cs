@@ -307,6 +307,33 @@ public partial class IslandWindow : Window
 
     static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
+#if DEBUG
+    /// <summary>Teste visual (--render): espera os módulos carregarem, desenha a janela num PNG e fecha o app.</summary>
+    public void RenderToFile(string path, string? page)
+    {
+        var wait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        wait.Tick += (_, _) =>
+        {
+            wait.Stop();
+            if (page != null) { ShowPage(page); SetOpen(true); }
+            var settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+            settle.Tick += (_, _) =>
+            {
+                settle.Stop();
+                var root = (FrameworkElement)Content;
+                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(root);
+                var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                using (var file = System.IO.File.Create(path)) png.Save(file);
+                Application.Current.Shutdown();
+            };
+            settle.Start();
+        };
+        wait.Start();
+    }
+#endif
+
     // ---- vidro
 
     void RefreshGlass(IntPtr hwnd)

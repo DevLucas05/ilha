@@ -16,10 +16,22 @@ public partial class App : Application
         // Hook do Claude Code: processo curto, sem janela, antes da trava de instância única.
         // ponytail: ~200 ms por evento porque o WPF já subiu; Main próprio que pula o WPF se pesar (hooks são async)
         if (e.Args is ["--claude-hook"]) { ClaudeModule.HandleHook(Console.In); Shutdown(); return; }
+#if DEBUG
+        // Teste visual: a ilha fica fora das capturas de tela (vidro), então desenha a si mesma num PNG e fecha.
+        // Ilha.exe --render saida.png [--page Claude]; ignora a trava de instância única.
+        if (Array.IndexOf(e.Args, "--render") is var r and >= 0)
+        {
+            int p = Array.IndexOf(e.Args, "--page");
+            var test = new IslandWindow(Modules());
+            test.Show();
+            test.RenderToFile(e.Args[r + 1], p >= 0 ? e.Args[p + 1] : null);
+            return;
+        }
+#endif
         // Uma ilha só: o atalho clicado com a ilha já aberta (pelo início do Windows) não abre outra.
         _single = new Mutex(true, @"Local\Ilha", out bool first);
         if (!first) { Shutdown(); return; }
-        new IslandWindow([new MusicModule(), new ClaudeModule(), new TimerModule(), new MicCameraModule(), new BluetoothModule(), new SystemModule(), new VolumeModule(), new AgentModule()]).Show();
+        new IslandWindow(Modules()).Show();
         _tray = new Forms.NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
@@ -28,6 +40,13 @@ public partial class App : Application
             Visible = true,
         };
     }
+
+    // A ordem define a ordem das abas e, dentro de cada aba, a ordem das views.
+    static IIslandModule[] Modules() =>
+    [
+        new MusicModule(), new ClaudeModule(), new TimerModule(), new MicCameraModule(), new BluetoothModule(),
+        new SystemModule(), new VolumeModule(), new AgentModule(),
+    ];
 
     Forms.ContextMenuStrip TrayMenu()
     {
