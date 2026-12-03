@@ -30,6 +30,7 @@ public partial class IslandWindow : Window
     // ponytail: Esc e clique fora por polling enquanto travada; hook WH_*_LL se 16 ms perder cliques rápidos
     readonly DispatcherTimer _lockWatch = new() { Interval = TimeSpan.FromMilliseconds(16) };
     bool _open, _locked;
+    readonly DispatcherTimer _fullscreenWatch = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public IslandWindow(IReadOnlyList<IIslandModule> modules)
     {
@@ -50,6 +51,15 @@ public partial class IslandWindow : Window
             // _pressed: num arraste rápido o cursor pode sair da ilha por um quadro; isso não é "clique fora"
             if (Native.KeyDown(Native.VK_ESCAPE) || (Native.MouseDown() && !Island.IsMouseOver && !_pressed)) Unlock();
         };
+        // Some com jogo, vídeo ou apresentação em tela cheia e volta quando eles saem.
+        _fullscreenWatch.Tick += (_, _) =>
+        {
+            bool hide = Native.FullscreenInFront();
+            if (hide == !IsVisible) return;
+            if (hide) { Unlock(); Hide(); }
+            else Show();
+        };
+        _fullscreenWatch.Start();
         ApplyOpenness();
     }
 

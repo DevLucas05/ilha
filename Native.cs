@@ -10,6 +10,13 @@ static class Native
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+
+    /// <summary>
+    /// Jogo, vídeo ou apresentação em tela cheia na frente: QUNS_BUSY (2), QUNS_RUNNING_D3D_FULL_SCREEN (3)
+    /// ou QUNS_PRESENTATION_MODE (4).
+    /// </summary>
+    public static bool FullscreenInFront() => SHQueryUserNotificationState(out int s) == 0 && s is 2 or 3 or 4;
 
     /// <summary>Clicar na janela não tira o foco do app em uso, e ela fica fora do Alt+Tab.</summary>
     public static void NoActivate(IntPtr hwnd) =>
