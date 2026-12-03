@@ -187,8 +187,9 @@ public partial class IslandWindow : Window
         return p.X >= 0 && p.Y >= 0 && p.X < Island.ActualWidth && p.Y < Island.ActualHeight;
     }
 
+    // Topo do monitor em que a janela está (no arraste ela acompanha o cursor; na inércia, não).
     double ScreenTopDip() =>
-        Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds.Top / VisualTreeHelper.GetDpi(this).DpiScaleY;
+        Forms.Screen.FromHandle(_hwnd).Bounds.Top / VisualTreeHelper.GetDpi(this).DpiScaleY;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -225,6 +226,7 @@ public partial class IslandWindow : Window
     {
         _openDelay.Stop();
         _closeDelay.Stop();
+        CompositionTarget.Rendering -= InertiaFrame;   // agarrou de novo enquanto deslizava
         (_pressCursor, _pressWindow, _pressed, _dragging) = (CursorDip(), new Point(Left, Top), true, false);
         Island.CaptureMouse();
     }
@@ -235,6 +237,7 @@ public partial class IslandWindow : Window
         var d = CursorDip() - _pressCursor;
         if (!_dragging && Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
         _dragging = true;
+        _dragSamples.Enqueue((_clock.ElapsedMilliseconds, CursorDip()));
         double left = _pressWindow.X + d.X, top = Math.Max(_pressWindow.Y + d.Y, ScreenTopDip());   // não sobe além da borda
         // Um SetWindowPos só: Left e Top separados movem a janela duas vezes por quadro e ela treme.
         // O WPF atualiza Left/Top sozinho pelo WM_MOVE.
@@ -304,11 +307,63 @@ public partial class IslandWindow : Window
     {
         if (_dragging)
         {
-            double top = ScreenTopDip();
-            if (Top < top + 12) Top = top;   // perto do topo: encaixa como entalhe
-            SavePosition();
+            var v = DragVelocity();
+            if (v.Length > 0.4 && SystemParameters.ClientAreaAnimation) StartInertia(v);
+            else EndDrag();
         }
         _pressed = _dragging = false;
+        _dragSamples.Clear();
+    }
+
+    void EndDrag()
+    {
+        double top = ScreenTopDip();
+        if (Top < top + 12) Top = top;   // perto do topo: encaixa como entalhe
+        SavePosition();
+    }
+
+    // ---- inércia: solta com velocidade, a ilha desliza e para com atrito
+
+    readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+    readonly Queue<(long Ms, Point At)> _dragSamples = new();
+    Vector _velocity;   // DIP por ms
+    long _lastFrame;
+
+    // Velocidade do cursor nos últimos 100 ms do arraste.
+    Vector DragVelocity()
+    {
+        while (_dragSamples.Count > 1 && _clock.ElapsedMilliseconds - _dragSamples.Peek().Ms > 100) _dragSamples.Dequeue();
+        if (_dragSamples.Count < 2) return default;
+        var (t0, p0) = _dragSamples.Peek();
+        var (t1, p1) = _dragSamples.Last();
+        return t1 > t0 ? (p1 - p0) / (t1 - t0) : default;
+    }
+
+    void StartInertia(Vector v)
+    {
+        _velocity = v;
+        _lastFrame = _clock.ElapsedMilliseconds;
+        CompositionTarget.Rendering += InertiaFrame;
+    }
+
+    void InertiaFrame(object? sender, EventArgs e)
+    {
+        long now = _clock.ElapsedMilliseconds;
+        double dt = Math.Min(50, now - _lastFrame);
+        _lastFrame = now;
+        _velocity *= Math.Exp(-dt / 110);   // perde ~63% da velocidade a cada 110 ms
+        double minLeft = SystemParameters.VirtualScreenLeft - (Width - Island.ActualWidth) / 2;
+        double maxLeft = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - (Width + Island.ActualWidth) / 2;
+        double minTop = ScreenTopDip(), maxTop = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Island.ActualHeight;
+        double left = Left + _velocity.X * dt, top = Top + _velocity.Y * dt;
+        // Bateu na borda da tela: para naquele eixo.
+        if (left < minLeft || left > maxLeft) { left = Math.Clamp(left, minLeft, maxLeft); _velocity.X = 0; }
+        if (top < minTop || top > maxTop) { top = Math.Clamp(top, minTop, maxTop); _velocity.Y = 0; }
+        var dpi = VisualTreeHelper.GetDpi(this);
+        Native.Move(_hwnd, (int)Math.Round(left * dpi.DpiScaleX), (int)Math.Round(top * dpi.DpiScaleY));
+        if (_velocity.Length > 0.02) return;
+        CompositionTarget.Rendering -= InertiaFrame;
+        EndDrag();
     }
 
     void Unlock(bool restoreFocus)
