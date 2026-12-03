@@ -101,11 +101,18 @@ static class CoreAudio
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int flow, int stateMask, out IntPtr devices);
+        [PreserveSig] int EnumAudioEndpoints(int flow, int stateMask, out IMMDeviceCollection devices);
         [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device);
         [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
         [PreserveSig] int RegisterEndpointNotificationCallback(IMMNotificationClient client);
         [PreserveSig] int UnregisterEndpointNotificationCallback(IMMNotificationClient client);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int Item(uint index, out IMMDevice device);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -214,23 +221,38 @@ static class CoreAudio
     /// <summary>Programas com som na saída padrão, agrupados por processo; sessões expiradas ficam de fora.</summary>
     public static List<AppAudio> Apps()
     {
-        var byName = new Dictionary<string, List<ISimpleAudioVolume>>();
         var devices = (IMMDeviceEnumerator)new MMDeviceEnumerator();
         if (devices.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return [];
+        return Sessions(device).GroupBy(s => s.Name).Select(g => new AppAudio(g.Key, g.Select(s => s.Volume).ToList())).OrderBy(a => a.Name).ToList();
+    }
+
+    /// <summary>Sessões de microfone de um programa em todos os dispositivos de captura ativos (a chamada do Discord).</summary>
+    public static AppAudio? CaptureApp(string process)
+    {
+        var devices = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        if (devices.EnumAudioEndpoints(1 /* eCapture */, 1 /* ATIVO */, out var all) != 0) return null;
+        all.GetCount(out uint count);
+        var found = new List<ISimpleAudioVolume>();
+        for (uint i = 0; i < count; i++)
+            if (all.Item(i, out var device) == 0)
+                found.AddRange(Sessions(device).Where(s => s.Name.Equals(process, StringComparison.OrdinalIgnoreCase)).Select(s => s.Volume));
+        return found.Count > 0 ? new AppAudio(process, found) : null;
+    }
+
+    // Sessões vivas de um dispositivo, com o nome do programa (expiradas ficam de fora).
+    static IEnumerable<(string Name, ISimpleAudioVolume Volume)> Sessions(IMMDevice device)
+    {
         var iid = typeof(IAudioSessionManager2).GUID;
-        if (device.Activate(ref iid, 1, IntPtr.Zero, out var manager) != 0) return [];
-        if (((IAudioSessionManager2)manager).GetSessionEnumerator(out var sessions) != 0) return [];
+        if (device.Activate(ref iid, 1, IntPtr.Zero, out var manager) != 0) yield break;
+        if (((IAudioSessionManager2)manager).GetSessionEnumerator(out var sessions) != 0) yield break;
         sessions.GetCount(out int count);
         for (int i = 0; i < count; i++)
         {
             if (sessions.GetSession(i, out var session) != 0) continue;
             session.GetState(out int state);
             if (state == 2) continue;
-            string name = session.IsSystemSoundsSession() == 0 ? "Sons do sistema" : ProcessName(session);
-            if (!byName.TryGetValue(name, out var list)) byName[name] = list = [];
-            list.Add((ISimpleAudioVolume)session);
+            yield return (session.IsSystemSoundsSession() == 0 ? "Sons do sistema" : ProcessName(session), (ISimpleAudioVolume)session);
         }
-        return byName.Select(kv => new AppAudio(kv.Key, kv.Value)).OrderBy(a => a.Name).ToList();
     }
 
     static string ProcessName(IAudioSessionControl2 session)

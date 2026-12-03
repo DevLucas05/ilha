@@ -42,6 +42,17 @@ public partial class IslandWindow : Window
     /// <summary>Virou alça: para quem pergunta se dá para mostrar algo (pedido de permissão do Claude), conta como escondida.</summary>
     public bool Tucked { get; private set; }
 
+    /// <summary>A ilha compacta na tela, em DIPs, para a mini-ilha encostar do lado; null aberta, alça ou escondida.</summary>
+    public Rect? CompactRect
+    {
+        get
+        {
+            if (!IsVisible || _open || Tucked || Openness > 0.01) return null;
+            double s = Width / BaseWidth;
+            return new Rect(Left + (Width - CompactW * s) / 2, Top + (_floating ? FloatGap * s : 0), CompactW * s, CompactH * s);
+        }
+    }
+
     void SetTucked(bool tucked)
     {
         if (Tucked == tucked) return;
