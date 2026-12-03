@@ -199,6 +199,38 @@ sealed class SettingsWindow : Window
         add.Children.Add(closeAll);
         panel.Children.Add(add);
 
+        // Conjuntos: os widgets de agora guardados com um nome; clicar no nome troca os abertos pelos do conjunto.
+        panel.Children.Add(Hint("Conjuntos: guarde os widgets de agora com um nome e troque entre eles depois."));
+        var setName = new TextBox { Width = 170, Margin = new Thickness(0, 0, 6, 4), VerticalContentAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(setName, "Nome do conjunto");
+        var saveSet = new Button { Content = "Salvar conjunto", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4) };
+        var sets = new WrapPanel();
+        void FillSets()
+        {
+            sets.Children.Clear();
+            foreach (var name in Widgets.Sets())
+            {
+                var open = new Button { Content = name, Padding = new Thickness(10, 3, 10, 3), ToolTip = "Abrir este conjunto (troca os widgets abertos)" };
+                System.Windows.Automation.AutomationProperties.SetName(open, "Abrir conjunto " + name);
+                open.Click += (_, _) => Widgets.OpenSet(name);
+                var delete = new Button { Content = "×", Padding = new Thickness(6, 3, 6, 3), ToolTip = "Apagar o conjunto (os widgets abertos ficam)" };
+                System.Windows.Automation.AutomationProperties.SetName(delete, "Apagar conjunto " + name);
+                delete.Click += (_, _) => { Widgets.DeleteSet(name); FillSets(); };
+                sets.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4), Children = { open, delete } });
+            }
+        }
+        saveSet.Click += (_, _) =>
+        {
+            string name = setName.Text.Trim().Replace('\\', '/');   // "\" separa chaves no registro
+            if (name.Length == 0) return;
+            Widgets.SaveSet(name);
+            setName.Clear();
+            FillSets();
+        };
+        FillSets();
+        panel.Children.Add(new WrapPanel { Margin = new Thickness(0, 4, 0, 0), Children = { setName, saveSet } });
+        panel.Children.Add(sets);
+
         // Diagnóstico: o que funciona nesta máquina, item a item; o relatório copia para mandar a alguém.
         panel.Children.Add(Header("Diagnóstico"));
         var results = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };

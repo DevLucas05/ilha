@@ -99,6 +99,49 @@ static class Widgets
     }
 
     internal static void Delete(string id) => Registry.CurrentUser.DeleteSubKeyTree($@"{Key}\{id}", throwOnMissingSubKey: false);
+
+    // ---- conjuntos salvos (Configurações): cópias de HKCU\Software\Ilha\Widgets com um nome, em WidgetSets\<nome>.
+
+    const string SetsKey = @"Software\Ilha\WidgetSets";
+
+    public static string[] Sets()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(SetsKey);
+        return [.. (key?.GetSubKeyNames() ?? []).Order(StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    /// <summary>Guarda os widgets de agora (tipo, tamanho, posição, pasta das fotos); o mesmo nome substitui.</summary>
+    public static void SaveSet(string name)
+    {
+        Registry.CurrentUser.DeleteSubKeyTree($@"{SetsKey}\{name}", throwOnMissingSubKey: false);
+        using var from = Registry.CurrentUser.OpenSubKey(Key);
+        using var to = Registry.CurrentUser.CreateSubKey($@"{SetsKey}\{name}");
+        if (from != null) CopyTree(from, to);
+    }
+
+    /// <summary>Troca os widgets abertos pelos do conjunto, com os mesmos ids: cada nota volta com o seu texto.</summary>
+    public static void OpenSet(string name)
+    {
+        using var set = Registry.CurrentUser.OpenSubKey($@"{SetsKey}\{name}");
+        if (set == null) return;
+        foreach (var w in Open.ToList()) w.Close();   // fecha sem apagar o bilhete das notas
+        Registry.CurrentUser.DeleteSubKeyTree(Key, throwOnMissingSubKey: false);
+        using (var to = Registry.CurrentUser.CreateSubKey(Key)) CopyTree(set, to);
+        foreach (var id in set.GetSubKeyNames()) Show(id);
+    }
+
+    public static void DeleteSet(string name) => Registry.CurrentUser.DeleteSubKeyTree($@"{SetsKey}\{name}", throwOnMissingSubKey: false);
+
+    static void CopyTree(RegistryKey from, RegistryKey to)
+    {
+        foreach (var value in from.GetValueNames()) to.SetValue(value, from.GetValue(value)!, from.GetValueKind(value));
+        foreach (var child in from.GetSubKeyNames())
+        {
+            using var source = from.OpenSubKey(child)!;
+            using var target = to.CreateSubKey(child);
+            CopyTree(source, target);
+        }
+    }
 }
 
 /// <summary>Moldura de um widget: fundo escuro translúcido, cantos redondos, sempre atrás das outras janelas.</summary>
