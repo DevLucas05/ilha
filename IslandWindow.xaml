@@ -44,6 +44,7 @@
         <Border x:Name="Island" Background="#66000000" BorderThickness="1,0,1,1"
                 HorizontalAlignment="Center" VerticalAlignment="Top"
                 MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
+                PreviewMouseLeftButtonDown="Island_PreviewMouseLeftButtonDown"
                 MouseLeftButtonDown="Island_MouseLeftButtonDown" MouseMove="Island_MouseMove"
                 MouseLeftButtonUp="Island_MouseLeftButtonUp" LostMouseCapture="Island_LostMouseCapture">
             <Border.BorderBrush>

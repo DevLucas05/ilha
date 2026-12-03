@@ -61,14 +61,17 @@ public partial class IslandWindow : Window
         _lockWatch.Tick += (_, _) =>
         {
             // _pressed: num arraste rápido o cursor pode sair da ilha por um quadro; isso não é "clique fora"
-            if (Native.KeyDown(Native.VK_ESCAPE) || (Native.MouseDown() && !CursorOnIsland() && !_pressed)) Unlock();
+            if (Native.KeyDown(Native.VK_ESCAPE)) Unlock(restoreFocus: true);
+            // Clique fora: quem recebeu o clique fica com o foco, então não devolve para a janela anterior.
+            else if (Native.MouseDown() && !CursorOnIsland() && !_pressed) Unlock(restoreFocus: false);
         };
+        Deactivated += (_, _) => { if (_hasKeyboard) Unlock(restoreFocus: false); };
         // Some com jogo, vídeo ou apresentação em tela cheia e volta quando eles saem.
         _fullscreenWatch.Tick += (_, _) =>
         {
             bool hide = Native.FullscreenInFront();
             if (hide == !IsVisible) return;
-            if (hide) { Unlock(); Hide(); }
+            if (hide) { Unlock(restoreFocus: false); Hide(); }
             else Show();
         };
         _fullscreenWatch.Start();
@@ -163,7 +166,7 @@ public partial class IslandWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        var hwnd = new WindowInteropHelper(this).Handle;
+        var hwnd = _hwnd = new WindowInteropHelper(this).Handle;
         Native.NoActivate(hwnd);
         // Vidro: só com "Efeitos de transparência" ligado no Windows e com a janela fora das capturas.
         if (TransparencyEnabled() && Native.ExcludeFromCapture(hwnd))
@@ -214,10 +217,42 @@ public partial class IslandWindow : Window
         bool click = _pressed && !_dragging;
         Island.ReleaseMouseCapture();
         if (!click) return;
-        if (_locked) { Unlock(); return; }
+        if (_locked) { Unlock(restoreFocus: true); return; }
         _locked = true;
         _lockWatch.Start();
         SetOpen(true);
+    }
+
+    // ---- teclado: a ilha só pega o foco quando você clica num campo de texto dela, e devolve ao fechar
+
+    IntPtr _hwnd, _previousForeground;
+    bool _hasKeyboard;
+
+    void Island_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        for (var d = e.OriginalSource as DependencyObject; d != null && d != Island;
+             d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is TextBox) { TakeKeyboard(); return; }
+    }
+
+    void TakeKeyboard()
+    {
+        if (_hasKeyboard) return;
+        _hasKeyboard = true;
+        _previousForeground = Native.GetForegroundWindow();
+        Native.SetNoActivate(_hwnd, false);
+        Activate();   // permitido: este processo acabou de receber o clique
+        _locked = true;   // digitando, a ilha não fecha quando o cursor sai
+        _lockWatch.Start();
+    }
+
+    void ReleaseKeyboard(bool restoreFocus)
+    {
+        if (!_hasKeyboard) return;
+        _hasKeyboard = false;
+        Keyboard.ClearFocus();
+        Native.SetNoActivate(_hwnd, true);
+        if (restoreFocus && _previousForeground != IntPtr.Zero) Native.SetForegroundWindow(_previousForeground);
     }
 
     // Soltou o botão ou perdeu a captura (Alt+Tab no meio do arraste): fim do arraste.
@@ -232,8 +267,9 @@ public partial class IslandWindow : Window
         _pressed = _dragging = false;
     }
 
-    void Unlock()
+    void Unlock(bool restoreFocus)
     {
+        ReleaseKeyboard(restoreFocus);
         _locked = false;
         _lockWatch.Stop();
         SetOpen(false);

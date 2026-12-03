@@ -43,6 +43,16 @@ static class Native
     public static void NoActivate(IntPtr hwnd) =>
         SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 
+    /// <summary>Liga ou desliga só o WS_EX_NOACTIVATE: desligado enquanto um campo de texto da ilha precisa do teclado.</summary>
+    public static void SetNoActivate(IntPtr hwnd, bool on)
+    {
+        int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+        SetWindowLong(hwnd, GWL_EXSTYLE, on ? ex | WS_EX_NOACTIVATE : ex & ~WS_EX_NOACTIVATE);
+    }
+
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+
     /// <summary>A tecla está pressionada agora, em qualquer app (a ilha nunca tem foco).</summary>
     public static bool KeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
