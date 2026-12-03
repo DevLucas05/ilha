@@ -45,6 +45,7 @@ sealed class MusicModule : IIslandModule
         var t0 = DateTimeOffset.UnixEpoch;
         Debug.Assert(Interpolate(TimeSpan.FromSeconds(10), t0, t0.AddSeconds(5), true, TimeSpan.FromSeconds(60)) == TimeSpan.FromSeconds(15));
         Debug.Assert(Interpolate(TimeSpan.FromSeconds(58), t0, t0.AddSeconds(5), true, TimeSpan.FromSeconds(60)) == TimeSpan.FromSeconds(60));
+        Debug.Assert(Accent([0, 0, 200, 255]) == Color.FromRgb(230, 0, 0));
     }
 
     public MusicModule()
@@ -247,8 +248,43 @@ sealed class MusicModule : IIslandModule
         _artist.Text = artist;
         Brush coverBrush = cover == null ? Ui.Track : new ImageBrush(cover) { Stretch = Stretch.UniformToFill };
         _smallCover.Background = _bigCover.Background = coverBrush;
+        var accent = cover == null ? NoAccent : Accent(cover);
+        _accent.BeginAnimation(SolidColorBrush.ColorProperty, SystemParameters.ClientAreaAnimation
+            ? new ColorAnimation(accent, TimeSpan.FromMilliseconds(400))
+            : null);
+        _accent.Color = accent;
         ExpandedView.Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
         Changed?.Invoke();
+    }
+
+    static readonly Color NoAccent = Color.FromRgb(0xED, 0xED, 0xED);
+
+    // Reduz a capa a 24×24 e tira dela a cor de destaque.
+    static Color Accent(BitmapSource cover)
+    {
+        var small = new FormatConvertedBitmap(
+            new TransformedBitmap(cover, new ScaleTransform(24.0 / cover.PixelWidth, 24.0 / cover.PixelHeight)),
+            PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[small.PixelWidth * small.PixelHeight * 4];
+        small.CopyPixels(pixels, small.PixelWidth * 4, 0);
+        return Accent(pixels);
+    }
+
+    // Média ponderada pela vivacidade (cinzas quase não pesam), depois clareada mantendo o tom para ler no preto.
+    static Color Accent(byte[] bgra)
+    {
+        double r = 0, g = 0, b = 0, total = 0;
+        for (int i = 0; i + 2 < bgra.Length; i += 4)
+        {
+            byte B = bgra[i], G = bgra[i + 1], R = bgra[i + 2];
+            int max = Math.Max(R, Math.Max(G, B)), min = Math.Min(R, Math.Min(G, B));
+            double w = (max - min) / 255.0 * (max / 255.0) + 0.01;
+            (r, g, b, total) = (r + R * w, g + G * w, b + B * w, total + w);
+        }
+        (r, g, b) = (r / total, g / total, b / total);
+        double scale = 230 / Math.Max(1, Math.Max(r, Math.Max(g, b)));
+        static byte Channel(double v) => (byte)Math.Min(255, Math.Round(v));
+        return Color.FromRgb(Channel(r * scale), Channel(g * scale), Channel(b * scale));
     }
 
     static async Task<BitmapSource?> LoadCoverAsync(IRandomAccessStreamReference? thumbnail)
