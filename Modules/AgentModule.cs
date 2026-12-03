@@ -123,10 +123,15 @@ sealed class AgentModule : IIslandModule
         send.ToolTip = "Enviar";
         var reset = Ui.Button("", 14, NewConversation);
         reset.ToolTip = "Nova conversa";
+        // Voz: o ditado do próprio Windows (Win+H) escreve no campo; Enter envia como sempre. Nada de serviço novo.
+        var voice = Ui.Button("", 14, Dictate);
+        voice.ToolTip = "Falar (ditado do Windows, Win+H)";
+        System.Windows.Automation.AutomationProperties.SetName(voice, "Falar com o agente");
         DockPanel.SetDock(reset, Dock.Right);
         DockPanel.SetDock(send, Dock.Right);
+        DockPanel.SetDock(voice, Dock.Right);
         var field = new Border { Background = Ui.Track, CornerRadius = new CornerRadius(10), Child = new Grid { Children = { _input, _placeholder } } };
-        var row = new DockPanel { Children = { reset, send, field } };
+        var row = new DockPanel { Children = { reset, send, voice, field } };
         ExpandedView = new StackPanel { Children = { _scroll, _status, row } };
 
         _idle.Tick += (_, _) => { _idle.Stop(); Kill(); };   // a conversa continua depois com --resume
@@ -135,6 +140,20 @@ sealed class AgentModule : IIslandModule
     }
 
     static T Freeze<T>(T f) where T : Freezable { f.Freeze(); return f; }
+
+    // A ilha pega o teclado, o cursor vai para o campo e o Windows abre o ditado ali (o mesmo do Win+H em qualquer app).
+    // Peculiaridade: o ditado do Windows 11 depende do "Reconhecimento de fala online"; desligado, ele não abre e não
+    // avisa nada, então a ilha diz onde ligar (a configuração é de privacidade do usuário: a ilha não muda).
+    void Dictate()
+    {
+        Application.Current.Windows.OfType<IslandWindow>().FirstOrDefault()?.TakeFocus();
+        _input.Focus();
+        Keyboard.Focus(_input);
+        using var speech = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy");
+        SetStatus(speech?.GetValue("HasAccepted") is 1 ? null
+            : "Para falar, ligue o ditado do Windows: Configurações › Privacidade e segurança › Fala › Reconhecimento de fala online");
+        _input.Dispatcher.BeginInvoke(() => Native.SendChord(0x5B /* Win */, 0x48 /* H */), System.Windows.Threading.DispatcherPriority.Input);
+    }
 
     static string Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
