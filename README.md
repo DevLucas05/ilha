@@ -2,6 +2,20 @@
 
 "Dynamic Island" para Windows: um entalhe preto no topo da tela que abre com o cursor em cima ou com um clique.
 
+Cada função é um módulo (`Modules/`, interface `IIslandModule`). A compacta mostra o de maior prioridade:
+
+| Módulo | Compacta | Aberta |
+| --- | --- | --- |
+| Música (SMTC, qualquer player) | capa + ondinha enquanto toca | capa, título, artista, progresso, voltar/play/pular |
+| Claude Code (hooks) | sessão que precisa de você / terminou | uma linha por sessão |
+| Timer | contagem e "Acabou" | 1/5/15/25 min, +1 min, pausar, cancelar |
+| Microfone e câmera | ponto laranja/verde + app | quem está usando |
+| Bluetooth | — | bateria dos conectados |
+| Sistema | — | % de CPU e RAM |
+| Volume | nível por 1,5 s a cada mudança | — |
+
+A ilha some com jogo, vídeo ou apresentação em tela cheia, arrasta com o mouse e lembra a posição.
+
 ## Rodar em desenvolvimento
 
 ```
