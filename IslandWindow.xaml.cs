@@ -5,16 +5,18 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using Windows.Media.Control;
 using Forms = System.Windows.Forms;
 
 namespace Ilha;
 
 public partial class IslandWindow : Window
 {
-    // Tamanhos do entalhe em DIPs. A janela tem o tamanho aberto + folga para a mola passar do ponto.
+    // Tamanhos do entalhe em DIPs. A altura aberta sai do conteúdo dos módulos (FitOpenHeight);
+    // a janela tem a maior altura aberta possível + folga para a mola passar do ponto.
     const double CompactW = 200, CompactH = 32, CompactR = 14;
-    const double OpenW = 400, OpenH = 140, OpenR = 32;
+    const double OpenW = 400, OpenR = 32;
+    double _openH = 140;
+    readonly IReadOnlyList<IIslandModule> _modules;
 
     // 0 = compacta, 1 = aberta. Largura, altura e cantos saem deste valor (o WPF não anima CornerRadius).
     static readonly DependencyProperty OpennessProperty = DependencyProperty.Register(
@@ -29,9 +31,17 @@ public partial class IslandWindow : Window
     readonly DispatcherTimer _lockWatch = new() { Interval = TimeSpan.FromMilliseconds(16) };
     bool _open, _locked;
 
-    public IslandWindow()
+    public IslandWindow(IReadOnlyList<IIslandModule> modules)
     {
         InitializeComponent();
+        _modules = modules;
+        foreach (var m in modules)
+        {
+            m.ExpandedView.Margin = new Thickness(0, 0, 0, 14);
+            OpenContent.Children.Add(m.ExpandedView);
+            m.Changed += OnModuleChanged;
+        }
+        OnModuleChanged();
         RestorePosition();
         _openDelay.Tick += (_, _) => { _openDelay.Stop(); SetOpen(true); };
         _closeDelay.Tick += (_, _) => { _closeDelay.Stop(); SetOpen(false); };
@@ -41,7 +51,23 @@ public partial class IslandWindow : Window
             if (Native.KeyDown(Native.VK_ESCAPE) || (Native.MouseDown() && !Island.IsMouseOver && !_pressed)) Unlock();
         };
         ApplyOpenness();
-        Loaded += async (_, _) => await WatchMediaAsync();
+    }
+
+    // ---- módulos: a janela só conhece IIslandModule
+
+    void OnModuleChanged()
+    {
+        var top = _modules.Where(m => m.Priority > 0).MaxBy(m => m.Priority);
+        CompactContent.Content = top?.CompactView;
+        if (_open) FitOpenHeight();
+    }
+
+    // A altura aberta acompanha o conteúdo: mede a pilha de views na largura aberta.
+    void FitOpenHeight()
+    {
+        OpenContent.Measure(new Size(OpenW - OpenContent.Margin.Left - OpenContent.Margin.Right, double.PositiveInfinity));
+        _openH = Math.Max(CompactH + 24, OpenContent.Margin.Top + OpenContent.DesiredSize.Height + 6);
+        ApplyOpenness();
     }
 
     // ---- posição: arrastar com o botão esquerdo; salva em HKCU\Software\Ilha
@@ -81,47 +107,6 @@ public partial class IslandWindow : Window
 
     double ScreenTopDip() =>
         Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds.Top / VisualTreeHelper.GetDpi(this).DpiScaleY;
-
-    // ---- spike: título da música pelo controle de mídia do Windows (vira o MusicModule depois)
-
-    GlobalSystemMediaTransportControlsSessionManager? _media;
-    GlobalSystemMediaTransportControlsSession? _session;
-
-    async Task WatchMediaAsync()
-    {
-        _media = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-        _media.CurrentSessionChanged += (_, _) => Dispatcher.InvokeAsync(FollowCurrentSession);
-        FollowCurrentSession();
-    }
-
-    void FollowCurrentSession()
-    {
-        if (_session != null) _session.MediaPropertiesChanged -= OnMediaChanged;
-        _session = _media!.GetCurrentSession();
-        if (_session != null) _session.MediaPropertiesChanged += OnMediaChanged;
-        _ = ShowTitleAsync();
-    }
-
-    // Eventos do SMTC chegam fora da thread da UI.
-    void OnMediaChanged(GlobalSystemMediaTransportControlsSession s, MediaPropertiesChangedEventArgs e) =>
-        Dispatcher.InvokeAsync(ShowTitleAsync);
-
-    async Task ShowTitleAsync()
-    {
-        string title = "", artist = "";
-        try
-        {
-            if (_session != null)
-            {
-                var props = await _session.TryGetMediaPropertiesAsync();
-                (title, artist) = (props.Title, props.Artist);
-            }
-        }
-        catch (Exception) { /* o player fechou no meio da leitura: fica como "nada tocando" */ }
-        CompactContent.Text = title;
-        OpenTitle.Text = title.Length > 0 ? title : "Nada tocando";
-        OpenArtist.Text = artist;
-    }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -194,6 +179,7 @@ public partial class IslandWindow : Window
     {
         if (_open == open) return;
         _open = open;
+        if (open) FitOpenHeight();
         BeginAnimation(OpennessProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(250))
         {
             EasingFunction = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut },
@@ -204,7 +190,7 @@ public partial class IslandWindow : Window
     {
         double p = Openness;
         Island.Width = Lerp(CompactW, OpenW, p);
-        Island.Height = Lerp(CompactH, OpenH, p);
+        Island.Height = Lerp(CompactH, _openH, p);
         double r = Lerp(CompactR, OpenR, p);
         Island.CornerRadius = new CornerRadius(0, 0, r, r);
         CompactContent.Opacity = Math.Clamp(1 - p * 2, 0, 1);

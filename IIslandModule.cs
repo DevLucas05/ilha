@@ -1,0 +1,22 @@
+using System.Windows;
+
+namespace Ilha;
+
+/// <summary>
+/// Uma função da ilha. Compacta, a ilha mostra o <see cref="CompactView"/> do módulo de maior
+/// <see cref="Priority"/> (nenhum, se todas forem 0). Aberta, empilha os <see cref="ExpandedView"/>
+/// na ordem em que os módulos foram passados para a janela.
+/// </summary>
+public interface IIslandModule
+{
+    FrameworkElement CompactView { get; }
+
+    /// <summary>Fica Collapsed quando o módulo não tem nada a mostrar com a ilha aberta.</summary>
+    FrameworkElement ExpandedView { get; }
+
+    /// <summary>0 = nada para a ilha compacta.</summary>
+    int Priority { get; }
+
+    /// <summary>Prioridade, conteúdo ou tamanho mudou. Sempre disparado na thread da UI.</summary>
+    event Action? Changed;
+}
