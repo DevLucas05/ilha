@@ -26,6 +26,8 @@ sealed class QuickActionsModule : IIslandModule
     readonly CheckIcon _copiedCheck = new(18, Ui.Text) { Visibility = Visibility.Collapsed };
     readonly Button _open;
     string? _target;   // o que o "Abrir" abre: o arquivo do print ou o link do QR
+    BitmapSource? _shot;   // último print, para o "Editar"
+    readonly Button _edit;
     bool _busy;
 
     public FrameworkElement CompactView { get; }
@@ -63,9 +65,12 @@ sealed class QuickActionsModule : IIslandModule
         }
         _open = Ui.Button("Abrir", 11, Open, text: true);
         _open.Margin = new Thickness(8, 0, 0, 0);
+        _edit = Ui.Button("Editar", 11, () => { if (_shot != null && _target != null) new ScreenshotEditor(_shot, _target).Show(); }, text: true);
+        _edit.Margin = new Thickness(6, 0, 0, 0);
+        _edit.Visibility = Visibility.Collapsed;
         _lastText.MaxWidth = 300;
         _lastText.TextWrapping = TextWrapping.Wrap;   // a explicação da NVIDIA é longa
-        var last = new StackPanel { Orientation = Orientation.Horizontal, Children = { _lastGlyph, _lastDot, _lastText, _open }, Visibility = Visibility.Collapsed };
+        var last = new StackPanel { Orientation = Orientation.Horizontal, Children = { _lastGlyph, _lastDot, _lastText, _open, _edit }, Visibility = Visibility.Collapsed };
         ExpandedView = new StackPanel { Margin = new Thickness(0, 0, 0, 10), Children = { title, actions } };
         if (Nvidia.Available) ((StackPanel)ExpandedView).Children.Add(NvidiaRow());
         ((StackPanel)ExpandedView).Children.Add(last);
@@ -151,6 +156,7 @@ sealed class QuickActionsModule : IIslandModule
 
     void Deliver(BitmapSource image)
     {
+        _shot = image;
         string path = Capture.SavePng(image);
         bool copied = TryCopy(() => Clipboard.SetImage(image));
         Notify(CameraGlyph, copied ? "Print copiado e salvo" : "Print salvo (não deu para copiar)", target: path, copied: copied);
@@ -218,6 +224,8 @@ sealed class QuickActionsModule : IIslandModule
         if (copied) { _compactGlyph.Visibility = Visibility.Collapsed; _copiedCheck.Play(); }
         _target = target;
         _open.Visibility = target == null ? Visibility.Collapsed : Visibility.Visible;
+        // Editar só para o print que acabou de sair (o alvo é o arquivo dele).
+        _edit.Visibility = _shot != null && target != null && target.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
         ((FrameworkElement)_lastText.Parent).Visibility = Visibility.Visible;
         _notice.Stop();
         _notice.Start();

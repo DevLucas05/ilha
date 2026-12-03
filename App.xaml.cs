@@ -28,6 +28,18 @@ public partial class App : Application
         Ui.ApplyTheme();
         Settings.Changed += Ui.ApplyTheme;
 #if DEBUG
+        // Editor de print com uma imagem qualquer, sem passar pelo recorte: Ilha.exe --editor print.png
+        if (e.Args is ["--editor", var shotFile])
+        {
+            // OnLoad: lê tudo e solta o arquivo (senão o Salvar não consegue regravar por cima).
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.UriSource = new Uri(System.IO.Path.GetFullPath(shotFile));
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.EndInit();
+            new ScreenshotEditor(image, shotFile).Show();
+            return;
+        }
         // Teste visual: a ilha fica fora das capturas de tela (vidro), então desenha a si mesma num PNG e fecha.
         // Ilha.exe --render saida.png [--page Claude]; ignora a trava de instância única.
         if (Array.IndexOf(e.Args, "--render") is var r and >= 0)
