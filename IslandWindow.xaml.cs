@@ -203,6 +203,7 @@ public partial class IslandWindow : Window
         if (TransparencyEnabled() && Native.ExcludeFromCapture(hwnd))
         {
             Island.Background = _tint;
+            WatchLightGraphics();
             _glassTick.Tick += (_, _) => RefreshGlass(hwnd);
             _glassTick.Start();
         }
@@ -438,6 +439,12 @@ public partial class IslandWindow : Window
     void RefreshGlass(IntPtr hwnd)
     {
         if (!IsVisible) return;   // escondida em tela cheia: nada para mostrar
+        if (_lightGraphics)
+        {
+            if (Island.Background != Brushes.Black) { Island.Background = Brushes.Black; Backdrop.Source = null; }
+            return;
+        }
+        if (Island.Background != _tint) Island.Background = _tint;
         var r = Native.WindowRect(hwnd);
         if (_backdrop.Capture(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) && Backdrop.Source != _backdrop.Bitmap)
             Backdrop.Source = _backdrop.Bitmap;
@@ -452,6 +459,19 @@ public partial class IslandWindow : Window
 
     readonly SolidColorBrush _tint = new(Color.FromArgb(0x66, 0, 0, 0));
     double _tintAlpha = 0.4;
+
+    // Gráficos leves, como no Atoll: sem aceleração de vídeo ou com a economia de energia do Windows ligada,
+    // a ilha para de copiar a tela e fica preta; volta ao vidro quando a condição sai.
+    bool _lightGraphics;
+
+    void WatchLightGraphics()
+    {
+        void Update() => _lightGraphics = (RenderCapability.Tier >> 16) < 2 ||
+            Windows.System.Power.PowerManager.EnergySaverStatus == Windows.System.Power.EnergySaverStatus.On;
+        Update();
+        RenderCapability.TierChanged += (_, _) => Update();
+        Windows.System.Power.PowerManager.EnergySaverStatusChanged += (_, _) => Dispatcher.BeginInvoke(Update);
+    }
 
     static bool TransparencyEnabled()
     {
