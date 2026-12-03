@@ -21,7 +21,7 @@ namespace Ilha;
 /// <summary>Música pelo controle de mídia do Windows (SMTC): Spotify, navegador ou qualquer player, sem login.</summary>
 sealed class MusicModule : IIslandModule
 {
-    const string PlayGlyph = "", PauseGlyph = "", PrevGlyph = "", NextGlyph = "";
+    const string PrevGlyph = "", NextGlyph = "";
 
     readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -36,6 +36,7 @@ sealed class MusicModule : IIslandModule
     readonly TextBlock _elapsed = Ui.Label(11, Ui.Dim), _remaining = Ui.Label(11, Ui.Dim);
     readonly ScrubBar _progress;
     readonly Button _playPause, _shuffle, _repeat, _playerMute;
+    readonly PlayPauseIcon _playIcon = new(42, Ui.Text);   // o triângulo vira as barras
     const string SpeakerGlyph = "", MuteGlyph = "";
     readonly ScrubBar _playerVolume = new(Ui.Text);
     readonly DockPanel _volumeRow;
@@ -91,7 +92,8 @@ sealed class MusicModule : IIslandModule
         _progress.Committed += Seek;
         _remaining.HorizontalAlignment = HorizontalAlignment.Right;
         var times = new Grid { Children = { _elapsed, _remaining } };
-        _playPause = Ui.Button(PlayGlyph, 22, () => Control(s => s.TryTogglePlayPauseAsync()));
+        _playPause = Ui.Button("", 22, () => Control(s => s.TryTogglePlayPauseAsync()));
+        _playPause.Content = _playIcon;
         _shuffle = Ui.Button("", 13, () => Control(s => s.TryChangeShuffleActiveAsync(!(s.GetPlaybackInfo().IsShuffleActive ?? false))));
         _repeat = Ui.Button("", 13, () => Control(s => s.TryChangeAutoRepeatModeAsync(NextRepeat(s.GetPlaybackInfo().AutoRepeatMode))));
         var buttons = new StackPanel
@@ -241,7 +243,7 @@ sealed class MusicModule : IIslandModule
         _pos = Interpolate(_pos, _posAt, DateTimeOffset.Now, _playing, _end);
         _posAt = DateTimeOffset.Now;
         _playing = playing;
-        _playPause.Content = playing ? PauseGlyph : PlayGlyph;
+        _playIcon.Playing = playing;
         _tick.IsEnabled = playing;
         AnimateWave(playing);
         UpdateProgress();

@@ -23,6 +23,7 @@ sealed class DownloadsModule : IIslandModule
     readonly Dictionary<string, (long Size, double Speed)> _active = [];
     readonly TextBlock _compactText = Ui.Label(12, Ui.Text), _rows = Ui.Label(12, Ui.Dim);
     string? _justDone;
+    readonly DownloadIcon _icon = new(18, Ui.Text);
 
     public FrameworkElement CompactView { get; }
     public FrameworkElement ExpandedView => _rows;
@@ -37,10 +38,9 @@ sealed class DownloadsModule : IIslandModule
 
     public DownloadsModule()
     {
-        var glyph = new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12, Text = "", Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center };
         _compactText.Margin = new Thickness(6, 0, 0, 0);
         _compactText.MaxWidth = 150;
-        CompactView = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { glyph, _compactText } };
+        CompactView = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { _icon, _compactText } };
         _rows.TextWrapping = TextWrapping.Wrap;
         _rows.TextTrimming = TextTrimming.None;
         _rows.Visibility = Visibility.Collapsed;
@@ -87,6 +87,12 @@ sealed class DownloadsModule : IIslandModule
     }
 
     void Show()
+    {
+        _icon.Done = _justDone != null && _active.Count == 0;   // a seta desce e vira um visto
+        ShowText();
+    }
+
+    void ShowText()
     {
         var before = _rows.Visibility;
         if (_justDone != null && _active.Count == 0) _compactText.Text = "Concluído: " + _justDone;

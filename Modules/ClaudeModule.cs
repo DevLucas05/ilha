@@ -22,6 +22,8 @@ sealed class ClaudeModule : IIslandModule
 
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly Ellipse _compactDot = Dot();
+    readonly SolidColorBrush _statusBrush = new(Colors.White);
+    readonly SpinnerCheckIcon _compactStatus;
     readonly TextBlock _compactText = Ui.Label(12, Ui.Text);
     readonly StackPanel _rows = new();
     string _last = "";
@@ -40,7 +42,8 @@ sealed class ClaudeModule : IIslandModule
     public ClaudeModule()
     {
         _compactText.Margin = new Thickness(7, 0, 0, 0);
-        CompactView = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { _compactDot, _compactText } };
+        _compactStatus = new SpinnerCheckIcon(13, _statusBrush) { Visibility = Visibility.Collapsed };
+        CompactView = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { _compactDot, _compactStatus, _compactText } };
         _rows.Visibility = Visibility.Collapsed;
         _poll.Tick += (_, _) => Update();
         _poll.Start();
@@ -122,7 +125,12 @@ sealed class ClaudeModule : IIslandModule
         Priority = top == null ? 0 : PriorityOf(top);
         if (top != null)
         {
+            // Precisa de você: ponto laranja. Trabalhando: arco girando; terminou: o arco fecha num visto.
             _compactDot.Fill = ColorOf(top.State);
+            _compactDot.Visibility = top.State == "waiting" ? Visibility.Visible : Visibility.Collapsed;
+            _compactStatus.Visibility = top.State == "waiting" ? Visibility.Collapsed : Visibility.Visible;
+            _statusBrush.Color = ((SolidColorBrush)ColorOf(top.State)).Color;
+            _compactStatus.Done = top.State == "done";
             _compactText.Text = $"{top.Project}: {Describe(top.State)}";
         }
         Changed?.Invoke();

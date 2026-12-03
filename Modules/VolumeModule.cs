@@ -12,11 +12,9 @@ namespace Ilha;
 /// </summary>
 sealed class VolumeModule : IIslandModule, CoreAudio.IAudioEndpointVolumeCallback, CoreAudio.IMMNotificationClient
 {
-    const string VolumeGlyph = "", MuteGlyph = "";
-
     readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     readonly DispatcherTimer _hide = new() { Interval = TimeSpan.FromMilliseconds(1500) };
-    readonly TextBlock _glyph = new() { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center };
+    readonly VolumeIcon _glyph = new(22, Ui.Text);   // ondas somem e o X entra no mudo
     readonly TextBlock _percent = Ui.Label(12, Ui.Text);
     readonly ScaleTransform _level = new(0, 1);
     readonly CoreAudio.IMMDeviceEnumerator _devices = (CoreAudio.IMMDeviceEnumerator)new CoreAudio.MMDeviceEnumerator();
@@ -64,7 +62,7 @@ sealed class VolumeModule : IIslandModule, CoreAudio.IAudioEndpointVolumeCallbac
 
     void Show(float level, bool muted)
     {
-        _glyph.Text = muted ? MuteGlyph : VolumeGlyph;
+        _glyph.Show(level, muted);
         _level.ScaleX = muted ? 0 : level;
         _percent.Text = muted ? "" : $"{Math.Round(level * 100)}%";
         _hide.Stop();

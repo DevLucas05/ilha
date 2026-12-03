@@ -23,6 +23,7 @@ sealed class QuickActionsModule : IIslandModule
     readonly TextBlock _compactGlyph = Glyph(), _compactText = Ui.Label(12, Ui.Text);
     readonly TextBlock _lastGlyph = Glyph(), _lastText = Ui.Label(12, Ui.Dim);
     readonly Ellipse _compactDot = Dot(), _lastDot = Dot();
+    readonly CheckIcon _copiedCheck = new(18, Ui.Text) { Visibility = Visibility.Collapsed };
     readonly Button _open;
     string? _target;   // o que o "Abrir" abre: o arquivo do print ou o link do QR
     bool _busy;
@@ -47,7 +48,7 @@ sealed class QuickActionsModule : IIslandModule
         CompactView = new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
-            Children = { _compactGlyph, _compactDot, _compactText },
+            Children = { _compactGlyph, _copiedCheck, _compactDot, _compactText },
         };
 
         var title = Ui.Label(12, Ui.Dim);
@@ -152,7 +153,7 @@ sealed class QuickActionsModule : IIslandModule
     {
         string path = Capture.SavePng(image);
         bool copied = TryCopy(() => Clipboard.SetImage(image));
-        Notify(CameraGlyph, copied ? "Print copiado e salvo" : "Print salvo (não deu para copiar)", target: path);
+        Notify(CameraGlyph, copied ? "Print copiado e salvo" : "Print salvo (não deu para copiar)", target: path, copied: copied);
     }
 
     async Task ReadText()
@@ -162,7 +163,8 @@ sealed class QuickActionsModule : IIslandModule
         var text = await Capture.RecognizeTextAsync(area);
         if (text == null) { Notify(ErrorGlyph, "O Windows não tem idioma com OCR instalado"); return; }
         if (text.Length == 0) { Notify(TextGlyph, "Nenhum texto encontrado nessa área"); return; }
-        Notify(TextGlyph, (TryCopy(() => Clipboard.SetText(text)) ? "Texto copiado: " : "Texto: ") + OneLine(text));
+        bool copied = TryCopy(() => Clipboard.SetText(text));
+        Notify(TextGlyph, (copied ? "Texto copiado: " : "Texto: ") + OneLine(text), copied: copied);
     }
 
     async Task ReadQr()
@@ -171,7 +173,8 @@ sealed class QuickActionsModule : IIslandModule
         if (await RegionPicker.PickRegionAsync(shot, bounds) is not { } area) return;
         var text = Capture.DecodeQr(area);
         if (text == null) { Notify(QrGlyph, "Nenhum QR nessa área: pegue o código inteiro"); return; }
-        Notify(QrGlyph, (TryCopy(() => Clipboard.SetText(text)) ? "QR copiado: " : "QR: ") + OneLine(text), target: IsWebLink(text) ? text : null);
+        bool copied = TryCopy(() => Clipboard.SetText(text));
+        Notify(QrGlyph, (copied ? "QR copiado: " : "QR: ") + OneLine(text), target: IsWebLink(text) ? text : null, copied: copied);
     }
 
     async Task PickColor()
@@ -179,7 +182,8 @@ sealed class QuickActionsModule : IIslandModule
         var shot = Capture.MonitorUnderCursor(out var bounds);
         if (await RegionPicker.PickColorAsync(shot, bounds) is not { } color) return;
         string hex = RegionPicker.Hex(color);
-        Notify(null, TryCopy(() => Clipboard.SetText(hex)) ? $"{hex} copiado" : hex, color: color);
+        bool copied = TryCopy(() => Clipboard.SetText(hex));
+        Notify(null, copied ? $"{hex} copiado" : hex, color: color, copied: copied);
     }
 
     static string OneLine(string text)
@@ -199,7 +203,7 @@ sealed class QuickActionsModule : IIslandModule
     static bool IsWebLink(string text) =>
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
-    void Notify(string? glyph, string text, string? target = null, Color? color = null)
+    void Notify(string? glyph, string text, string? target = null, Color? color = null, bool copied = false)
     {
         foreach (var (g, dot, label) in new[] { (_compactGlyph, _compactDot, _compactText), (_lastGlyph, _lastDot, _lastText) })
         {
@@ -209,6 +213,9 @@ sealed class QuickActionsModule : IIslandModule
             dot.Visibility = color == null ? Visibility.Collapsed : Visibility.Visible;
             label.Text = text;
         }
+        // Copiado: na compacta, um visto que se desenha no lugar do ícone.
+        _copiedCheck.Visibility = copied ? Visibility.Visible : Visibility.Collapsed;
+        if (copied) { _compactGlyph.Visibility = Visibility.Collapsed; _copiedCheck.Play(); }
         _target = target;
         _open.Visibility = target == null ? Visibility.Collapsed : Visibility.Visible;
         ((FrameworkElement)_lastText.Parent).Visibility = Visibility.Visible;

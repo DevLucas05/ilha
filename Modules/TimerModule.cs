@@ -18,7 +18,7 @@ sealed class TimerModule : IIslandModule
 {
     enum Mode { Countdown, Pomodoro, Stopwatch, Alarm }
     enum State { Idle, Running, Paused, Done }
-    const string TimerGlyph = "", PauseGlyph = "", PlayGlyph = "", CancelGlyph = "";
+    const string TimerGlyph = "", CancelGlyph = "";
     static readonly TimeSpan Focus = TimeSpan.FromMinutes(25), Break = TimeSpan.FromMinutes(5);
     static readonly Brush Orange = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)));
 
@@ -30,6 +30,7 @@ sealed class TimerModule : IIslandModule
     readonly TextBlock _label = Ui.Label(15, Ui.Text, FontWeights.SemiBold);
     readonly StackPanel _idleButtons, _runningButtons, _doneButtons, _idleExtras;
     readonly Button _pauseResume, _addMinute;
+    readonly PlayPauseIcon _pauseIcon = new(28, Ui.Text);
     readonly TextBox _alarmTime = new();
     Mode _mode;
     State _state;
@@ -89,7 +90,9 @@ sealed class TimerModule : IIslandModule
         _idleExtras = Buttons(Text("Pomodoro", StartPomodoro), Text("Cronômetro", StartStopwatch), _alarmTime, Text("Alarme", StartAlarm));
         _idleExtras.Margin = new Thickness(0, 8, 0, 0);
         _idleExtras.HorizontalAlignment = HorizontalAlignment.Right;
-        _pauseResume = Ui.Button(PauseGlyph, 14, PauseResume);
+        _pauseResume = Ui.Button("", 14, PauseResume);
+        _pauseResume.Content = _pauseIcon;
+        _pauseIcon.Playing = true;
         _addMinute = Text("+1 min", AddMinute);
         _runningButtons = Buttons(_addMinute, _pauseResume, Ui.Button(CancelGlyph, 12, Reset));
         _doneButtons = Buttons(Text("OK", Reset));
@@ -214,7 +217,7 @@ sealed class TimerModule : IIslandModule
         double fraction = _mode == Mode.Stopwatch ? counted.TotalSeconds % 60 / 60
             : _length > TimeSpan.Zero ? Math.Clamp(left / _length, 0, 1) : 0;
         _ring.Data = Ui.Arc(_state == State.Done ? 1 : fraction, 16, 2);
-        _pauseResume.Content = _state == State.Paused ? PlayGlyph : PauseGlyph;
+        _pauseIcon.Playing = _state != State.Paused;
         _addMinute.Visibility = _mode == Mode.Stopwatch ? Visibility.Collapsed : Visibility.Visible;
         _idleButtons.Visibility = _idleExtras.Visibility = _state == State.Idle ? Visibility.Visible : Visibility.Collapsed;
         _runningButtons.Visibility = _state is State.Running or State.Paused ? Visibility.Visible : Visibility.Collapsed;
