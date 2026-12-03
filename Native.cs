@@ -11,6 +11,11 @@ static class Native
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    /// <summary>Move a janela num passo só (pixels físicos), sem mudar tamanho, ordem nem foco.</summary>
+    public static void Move(IntPtr hwnd, int x, int y) =>
+        SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, 0x0001 /* NOSIZE */ | 0x0004 /* NOZORDER */ | 0x0010 /* NOACTIVATE */);
 
     /// <summary>
     /// Jogo, vídeo ou apresentação em tela cheia na frente: QUNS_BUSY (2), QUNS_RUNNING_D3D_FULL_SCREEN (3)

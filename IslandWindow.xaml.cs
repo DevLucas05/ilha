@@ -160,8 +160,11 @@ public partial class IslandWindow : Window
         var d = CursorDip() - _pressCursor;
         if (!_dragging && Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
         _dragging = true;
-        Left = _pressWindow.X + d.X;
-        Top = Math.Max(_pressWindow.Y + d.Y, ScreenTopDip());   // não sobe além da borda do monitor
+        double left = _pressWindow.X + d.X, top = Math.Max(_pressWindow.Y + d.Y, ScreenTopDip());   // não sobe além da borda
+        // Um SetWindowPos só: Left e Top separados movem a janela duas vezes por quadro e ela treme.
+        // O WPF atualiza Left/Top sozinho pelo WM_MOVE.
+        var dpi = VisualTreeHelper.GetDpi(this);
+        Native.Move(new WindowInteropHelper(this).Handle, (int)Math.Round(left * dpi.DpiScaleX), (int)Math.Round(top * dpi.DpiScaleY));
     }
 
     void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
