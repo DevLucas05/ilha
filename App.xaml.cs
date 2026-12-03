@@ -16,7 +16,7 @@ public partial class App : Application
         // Uma ilha só: o atalho clicado com a ilha já aberta (pelo início do Windows) não abre outra.
         _single = new Mutex(true, @"Local\Ilha", out bool first);
         if (!first) { Shutdown(); return; }
-        new IslandWindow([new MusicModule()]).Show();
+        new IslandWindow([new MusicModule(), new SystemModule()]).Show();
         _tray = new Forms.NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),

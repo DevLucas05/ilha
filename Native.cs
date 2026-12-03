@@ -26,4 +26,29 @@ static class Native
     public static bool KeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     public static bool MouseDown() => KeyDown(0x01) || KeyDown(0x02);
+
+    [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+
+    /// <summary>Tempo ocioso e total de CPU desde o boot (o tempo de kernel já inclui o ocioso).</summary>
+    public static (ulong Idle, ulong Total) CpuTimes()
+    {
+        GetSystemTimes(out long idle, out long kernel, out long user);
+        return ((ulong)idle, (ulong)(kernel + user));
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MemoryStatusEx
+    {
+        public uint Length, MemoryLoad;
+        public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx status);
+
+    /// <summary>% da memória física em uso.</summary>
+    public static int MemoryLoad()
+    {
+        var s = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+        return GlobalMemoryStatusEx(ref s) ? (int)s.MemoryLoad : 0;
+    }
 }
