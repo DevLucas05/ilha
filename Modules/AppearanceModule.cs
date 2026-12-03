@@ -13,7 +13,7 @@ sealed class AppearanceModule : IIslandModule
     static readonly (string Name, string Family)[] Fonts =
         [("Padrão", "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
-    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating, _auraOn, _auraOff;
+    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating, _auraOn, _auraOff, _seasonsOn, _seasonsOff;
     readonly List<(Button Button, string Family)> _fonts = [];
 
     public FrameworkElement CompactView { get; } = new Grid();
@@ -72,6 +72,10 @@ sealed class AppearanceModule : IIslandModule
         _auraOff = Chip("Desligada", () => Settings.Aura = false);
         AddRow("Aura", new WrapPanel { Children = { _auraOn, _auraOff } });
 
+        _seasonsOn = Chip("Ligadas", () => Settings.Seasons = true);
+        _seasonsOff = Chip("Desligadas", () => Settings.Seasons = false);
+        AddRow("Estações", new WrapPanel { Children = { _seasonsOn, _seasonsOff } });
+
         var more = Chip("Mais opções…", SettingsWindow.ShowOrFocus);
         var reset = Chip("Restaurar padrão", Settings.ResetAppearance);
         AddRow("", new WrapPanel { Children = { more, reset } });
@@ -97,6 +101,8 @@ sealed class AppearanceModule : IIslandModule
         Light(_solid, solid);
         Light(_notch, !Settings.Floating);
         Light(_floating, Settings.Floating);
+        Light(_seasonsOn, Settings.Seasons);
+        Light(_seasonsOff, !Settings.Seasons);
         Light(_auraOn, Settings.Aura);
         Light(_auraOff, !Settings.Aura);
         Light(_followWindows, !Settings.AlwaysAnimate);

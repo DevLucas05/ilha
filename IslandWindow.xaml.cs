@@ -59,6 +59,7 @@ public partial class IslandWindow : Window
         Tucked = tucked;
         if (tucked) { Unlock(restoreFocus: false); _openDelay.Stop(); }
         UpdateStatus();
+        UpdateSeasons();
         BeginAnimation(TuckProperty, Ui.Motion
             ? new DoubleAnimation(tucked ? 1 : 0, TimeSpan.FromMilliseconds(320)) { EasingFunction = new BackEase { Amplitude = 0.25, EasingMode = EasingMode.EaseOut } }
             : null);
@@ -105,6 +106,7 @@ public partial class IslandWindow : Window
         _deferred.Tick += (_, _) => { _deferred.Stop(); OnModuleChanged(); };
         ((Grid)Island.Child).Children.Insert(0, _handleBar);   // a alça, por baixo do conteúdo
         ((Grid)Island.Child).Children.Insert(0, _aura);
+        ((Grid)Island.Child).Children.Insert(0, _seasons);   // atrás de tudo
         _auraTick.Tick += (_, _) => AuraFrame();
         WireFileDrop();
         UpdateStatus();
@@ -133,6 +135,7 @@ public partial class IslandWindow : Window
             FollowFrontApp(front);
             FollowCursorScreen();
             WatchIdle();
+            UpdateSeasons();
             if (hide == !IsVisible) return;
             if (hide) { Unlock(restoreFocus: false); Hide(); }
             else Show();
@@ -369,6 +372,8 @@ public partial class IslandWindow : Window
         // Flutuante: solta do topo, borda de brilho em volta toda; entalhe: colado, sem borda em cima.
         _floating = Settings.Floating;
         _auraOn = Settings.Aura;
+        _seasonsOn = Settings.Seasons;
+        UpdateSeasons();
         if (_auraOn) _auraTick.Start(); else { _auraTick.Stop(); _aura.Opacity = 0; }
         if (_tabButtons.Count > 0) ApplyTabs();
         Island.Margin = new Thickness(0, _floating ? FloatGap : 0, 0, 0);
@@ -718,6 +723,12 @@ public partial class IslandWindow : Window
         if (Math.Abs(_aura.Opacity - target) > 0.01) _aura.Opacity = target;
     }
 
+    // Estações (Aparência): só na compacta, visível e com movimento; aberta, em alça ou escondida, param.
+    readonly SeasonLayer _seasons = new();
+    bool _seasonsOn;
+
+    void UpdateSeasons() => _seasons.Run(_seasonsOn && Ui.Motion && !_open && !Tucked && IsVisible, Settings.Southern);
+
     // Transparência quando ociosa (Configurações): nada acontecendo e o mouse longe por 5 s, a compacta vai a 35%;
     // hover ou atividade nova trazem de volta na hora.
     bool _faded;
@@ -804,6 +815,7 @@ public partial class IslandWindow : Window
         if (_open == open) return;
         _open = open;
         UpdateStatus();
+        UpdateSeasons();
         // Ilha inteligente: abre na aba do que a compacta mostra (timer rodando abre o Timer), com o ativo em cima.
         // O menu do botão direito já pôs o conteúdo dele; fechando, as abas voltam.
         if (open && !_menuShown) ShowPage(_shown is { Priority: > 1 } activity && _pages.Contains(activity.Page) ? activity.Page : _page);
