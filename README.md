@@ -56,3 +56,12 @@ Junte isto ao `"hooks"` de `~/.claude/settings.json` (troque `<usuário>`; mante
 "Stop":              [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
 "SessionEnd":        [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }]
 ```
+
+### Codex CLI
+
+O Codex não tem hooks como o Claude Code, mas chama um programa ao fim de cada resposta. Para a ilha mostrar
+"Codex · projeto: terminou", ponha esta linha em `~/.codex/config.toml` (troque `<usuário>`):
+
+```toml
+notify = ["C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe", "--codex-notify"]
+```

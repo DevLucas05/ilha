@@ -24,6 +24,7 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        if (e.Args is ["--codex-notify", var payload]) { ClaudeModule.HandleCodexNotify(payload); Shutdown(); return; }
         // Fonte e cores da personalização, antes de qualquer módulo criar texto.
         Ui.ApplyTheme();
         Settings.Changed += Ui.ApplyTheme;

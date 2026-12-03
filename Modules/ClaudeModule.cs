@@ -17,7 +17,7 @@ sealed class ClaudeModule : IIslandModule
 {
     static readonly string Dir = System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "claude");
-    static readonly TimeSpan DoneHighlight = TimeSpan.FromSeconds(30), Stale = TimeSpan.FromHours(12);
+    static readonly TimeSpan DoneHighlight = TimeSpan.FromSeconds(30), Stale = TimeSpan.FromHours(12), CodexStale = TimeSpan.FromMinutes(10);
     static readonly Brush Waiting = Frozen(0xFF, 0x9F, 0x0A), Working = Frozen(0x0A, 0x84, 0xFF), Done = Frozen(0x30, 0xD1, 0x58);
 
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -96,17 +96,37 @@ sealed class ClaudeModule : IIslandModule
         catch (Exception) { /* hook: nunca atrapalha o Claude Code; sem decisão, ele pergunta no terminal */ }
     }
 
+    /// <summary>
+    /// <c>Ilha.exe --codex-notify &lt;json&gt;</c>: o "notify" do Codex CLI chama com o JSON como último argumento ao fim de
+    /// cada resposta (type "agent-turn-complete"). Vira um "terminou" igual ao do Claude, com o projeto da pasta.
+    /// </summary>
+    public static void HandleCodexNotify(string payload)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(payload);
+            var root = json.RootElement;
+            if (Str(root, "type") != "agent-turn-complete") return;
+            // Fronteira de confiança: o id vira nome de arquivo, então só UUID; sem id, uma "última" por máquina.
+            string thread = Guid.TryParse(Str(root, "thread-id"), out var g) ? g.ToString() : "ultima";
+            string cwd = Str(root, "cwd") is { Length: > 0 } c ? c : Environment.CurrentDirectory;
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(System.IO.Path.Combine(Dir, $"codex-{thread}.txt"), "done\n" + cwd);
+        }
+        catch (Exception) { /* notify: nunca atrapalha o Codex */ }
+    }
+
     static string Str(JsonElement root, string name) =>
         root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
 
     // ---- lado da ilha
 
-    record Session(string State, string Project, DateTime At);
+    record Session(string State, string Project, DateTime At, string Agent);
 
     void Update()
     {
         var sessions = Read();
-        string now = string.Join(";", sessions.Select(s => $"{s.Project}:{s.State}:{IsRecent(s)}"));
+        string now = string.Join(";", sessions.Select(s => $"{s.Agent}:{s.Project}:{s.State}:{IsRecent(s)}"));
         if (now == _last) return;
         _last = now;
 
@@ -115,7 +135,7 @@ sealed class ClaudeModule : IIslandModule
         {
             var text = Ui.Label(12, Ui.Dim);
             text.Margin = new Thickness(8, 0, 0, 0);
-            text.Text = $"Claude · {s.Project}: {Describe(s.State)}";
+            text.Text = $"{s.Agent} · {s.Project}: {Describe(s.State)}";
             _rows.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2), Children = { Dot(ColorOf(s.State)), text } });
         }
         _rows.Visibility = sessions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -131,7 +151,7 @@ sealed class ClaudeModule : IIslandModule
             _compactStatus.Visibility = top.State == "waiting" ? Visibility.Collapsed : Visibility.Visible;
             _statusBrush.Color = ((SolidColorBrush)ColorOf(top.State)).Color;
             _compactStatus.Done = top.State == "done";
-            _compactText.Text = $"{top.Project}: {Describe(top.State)}";
+            _compactText.Text = (top.Agent == "Claude" ? "" : top.Agent + " · ") + $"{top.Project}: {Describe(top.State)}";
         }
         Changed?.Invoke();
     }
@@ -166,13 +186,15 @@ sealed class ClaudeModule : IIslandModule
             try
             {
                 var at = File.GetLastWriteTime(file);
-                // Sessão que morreu sem SessionEnd (terminal fechado na marra): some depois de 12 h.
-                if (DateTime.Now - at > Stale) { File.Delete(file); continue; }
+                // Sessão que morreu sem SessionEnd (terminal fechado na marra): some depois de 12 h. O Codex não avisa
+                // o fim da sessão: o "terminou" dele some em 10 min.
+                bool codex = System.IO.Path.GetFileName(file).StartsWith("codex-", StringComparison.Ordinal);
+                if (DateTime.Now - at > (codex ? CodexStale : Stale)) { File.Delete(file); continue; }
                 var lines = File.ReadAllLines(file);
                 if (lines.Length == 0) continue;
                 string cwd = lines.Length > 1 ? lines[1] : "";
                 string project = System.IO.Path.GetFileName(cwd.TrimEnd('\\', '/'));
-                list.Add(new Session(lines[0], project.Length > 0 ? project : "sessão", at));
+                list.Add(new Session(lines[0], project.Length > 0 ? project : "sessão", at, codex ? "Codex" : "Claude"));
             }
             catch (IOException) { /* o hook está escrevendo agora: lê no próximo segundo */ }
         }
