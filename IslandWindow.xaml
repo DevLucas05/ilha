@@ -5,6 +5,13 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
         FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True">
-    <Border x:Name="Island" Background="Black" Width="200" Height="32" CornerRadius="0,0,14,14"
-            HorizontalAlignment="Center" VerticalAlignment="Top"/>
+    <!-- Fora do entalhe os pixels são 100% transparentes: o Windows manda o clique para a janela de trás. -->
+    <Border x:Name="Island" Background="Black" HorizontalAlignment="Center" VerticalAlignment="Top"
+            MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
+            MouseLeftButtonDown="Island_MouseLeftButtonDown" MouseRightButtonUp="Island_MouseRightButtonUp">
+        <Grid ClipToBounds="True">
+            <Grid x:Name="CompactContent"/>
+            <Grid x:Name="OpenContent"/>
+        </Grid>
+    </Border>
 </Window>

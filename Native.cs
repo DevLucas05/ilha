@@ -1,0 +1,22 @@
+using System.Runtime.InteropServices;
+
+namespace Ilha;
+
+static class Native
+{
+    const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+    public const int VK_ESCAPE = 0x1B;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+
+    /// <summary>Clicar na janela não tira o foco do app em uso, e ela fica fora do Alt+Tab.</summary>
+    public static void NoActivate(IntPtr hwnd) =>
+        SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+
+    /// <summary>A tecla está pressionada agora, em qualquer app (a ilha nunca tem foco).</summary>
+    public static bool KeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+
+    public static bool MouseDown() => KeyDown(0x01) || KeyDown(0x02);
+}
