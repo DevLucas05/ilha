@@ -59,7 +59,7 @@ public partial class App : Application
     static IIslandModule[] Modules() =>
     [
         new ClaudePermissionModule(), new MusicModule(), new ClaudeModule(), new TimerModule(), new DownloadsModule(), new MicCameraModule(), new BluetoothModule(),
-        new SystemModule(), new VolumeModule(), new KeyboardModule(), new AgentModule(), new ControlsModule(), new MixerModule(), new QuickActionsModule(), new ClipboardModule(), new ShelfModule(), new DockModule(), new WeatherModule(), new NotesModule(), new AppearanceModule(), new ClockModule(),
+        new SystemModule(), new VolumeModule(), new KeyboardModule(), new AgentModule(), new ControlsModule(), new MixerModule(), new QuickActionsModule(), new ClipboardModule(), new ShelfModule(), new DockModule(), new NotificationsModule(), new WeatherModule(), new NotesModule(), new AppearanceModule(), new ClockModule(),
     ];
 
     Forms.ContextMenuStrip TrayMenu(IslandWindow island)
