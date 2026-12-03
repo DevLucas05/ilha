@@ -38,6 +38,8 @@ sealed class NoteWidget : Grid
             _save.Start();
         };
         _save.Tick += (_, _) => { _save.Stop(); Save(); };
+        // Fechando (trocar de conjunto, fechar o app) antes do segundo de espera: grava o que faltava.
+        Unloaded += (_, _) => { if (!_save.IsEnabled) return; _save.Stop(); Save(); };
         Children.Add(hint);
         Children.Add(_text);
     }
