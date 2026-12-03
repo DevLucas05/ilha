@@ -101,11 +101,11 @@ sealed class SettingsWindow : Window
         panel.Children.Add(Swatches("Cor de destaque (barras de volume, botão Permitir)", AccentColors, () => Settings.AccentColor, v => Settings.AccentColor = v));
         panel.Children.Add(Swatches("Cor do fundo", BackgroundColors, () => Settings.BackgroundColor, v => Settings.BackgroundColor = v));
         var solid = new CheckBox { Content = "Fundo sólido em vez de vidro", Foreground = Fg, IsChecked = Settings.SolidBackground, Margin = new Thickness(0, 8, 0, 4) };
-        solid.Click += (_, _) => Settings.SolidBackground = solid.IsChecked == true;
+        OnToggle(solid, v => Settings.SolidBackground = v);
         panel.Children.Add(solid);
         panel.Children.Add(Hint("No vidro, a cor do fundo tinge a película. Sólido também gasta menos, porque a ilha para de copiar a tela."));
         var animate = new CheckBox { Content = "Animações sempre, mesmo com as do Windows desligadas", Foreground = Fg, IsChecked = Settings.AlwaysAnimate, Margin = new Thickness(0, 8, 0, 4) };
-        animate.Click += (_, _) => Settings.AlwaysAnimate = animate.IsChecked == true;
+        OnToggle(animate, v => Settings.AlwaysAnimate = v);
         panel.Children.Add(animate);
         panel.Children.Add(Hint(SystemParameters.ClientAreaAnimation
             ? "As animações do Windows estão ligadas: a ilha já se mexe."
@@ -124,11 +124,11 @@ sealed class SettingsWindow : Window
             Content = "Lembrar uma posição para cada programa em primeiro plano", Foreground = Fg, IsChecked = Settings.PerAppPosition,
             Margin = new Thickness(0, 8, 0, 4),
         };
-        perApp.Click += (_, _) => Settings.PerAppPosition = perApp.IsChecked == true;
+        OnToggle(perApp, v => Settings.PerAppPosition = v);
         panel.Children.Add(perApp);
         panel.Children.Add(Hint("Ligado: arrastar a ilha com um programa na frente guarda o lugar só para ele."));
         var follow = new CheckBox { Content = "Ir para o monitor onde está o cursor", Foreground = Fg, IsChecked = Settings.FollowCursor, Margin = new Thickness(0, 8, 0, 4) };
-        follow.Click += (_, _) => Settings.FollowCursor = follow.IsChecked == true;
+        OnToggle(follow, v => Settings.FollowCursor = v);
         panel.Children.Add(follow);
         panel.Children.Add(Hint("Com mais de um monitor: a ilha muda de tela junto com o mouse, no mesmo lugar relativo."));
 
@@ -137,7 +137,56 @@ sealed class SettingsWindow : Window
         hideIn.LostFocus += (_, _) => Settings.HideIn = hideIn.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         panel.Children.Add(hideIn);
         panel.Children.Add(Hint("Ex.: Teams, obs64. Em tela cheia (jogo, vídeo) ela já some sozinha."));
+
+        var idle = new CheckBox { Content = "Ficar transparente quando não há nada acontecendo", Foreground = Fg, IsChecked = Settings.IdleFade, Margin = new Thickness(0, 8, 0, 4) };
+        OnToggle(idle, v => Settings.IdleFade = v);
+        panel.Children.Add(idle);
+        panel.Children.Add(Hint("Sem atividade e com o mouse longe, depois de 5 s a ilha compacta fica a 35%; volta ao passar o mouse."));
+
+        // Abas: esconder (o módulo continua funcionando na compacta) e mudar a ordem.
+        panel.Children.Add(Caption("Abas da ilha (desmarque para esconder; ↑ ↓ mudam a ordem)"));
+        var tabs = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        panel.Children.Add(tabs);
+        void FillTabs()
+        {
+            tabs.Children.Clear();
+            var pages = Application.Current.Windows.OfType<IslandWindow>().FirstOrDefault()?.Pages.ToList() ?? [];
+            var order = pages.Select(p => p.Page).ToList();
+            for (int i = 0; i < pages.Count; i++)
+            {
+                var (page, visible) = pages[i];
+                int at = i;
+                var check = new CheckBox { Content = page, Foreground = Fg, IsChecked = visible, Width = 250, VerticalAlignment = VerticalAlignment.Center };
+                OnToggle(check, show =>
+                {
+                    var hidden = Settings.HiddenPages.ToList();
+                    if (show) hidden.Remove(page); else hidden.Add(page);
+                    Settings.HiddenPages = hidden.Distinct().ToArray();
+                });
+                var up = new Button { Content = "↑", Width = 28, Margin = new Thickness(4, 0, 0, 0), IsEnabled = i > 0 };
+                var down = new Button { Content = "↓", Width = 28, Margin = new Thickness(4, 0, 0, 0), IsEnabled = i < pages.Count - 1 };
+                AutomationProperties.SetName(up, "Subir " + page);
+                AutomationProperties.SetName(down, "Descer " + page);
+                up.Click += (_, _) => Move(at, -1);
+                down.Click += (_, _) => Move(at, +1);
+                tabs.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 1), Children = { check, up, down } });
+            }
+            void Move(int i, int step)
+            {
+                (order[i], order[i + step]) = (order[i + step], order[i]);
+                Settings.PageOrder = order.ToArray();
+                FillTabs();
+            }
+        }
+        FillTabs();
         Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    // Checked/Unchecked, não Click: marcar pela UI Automation (leitor de tela) não dispara Click e a opção não valia.
+    static void OnToggle(CheckBox box, Action<bool> set)
+    {
+        box.Checked += (_, _) => set(true);
+        box.Unchecked += (_, _) => set(false);
     }
 
     static TextBlock Header(string text, bool first = false) =>

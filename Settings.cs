@@ -24,6 +24,13 @@ static class Settings
         set => Set("HideIn", string.Join(", ", value));
     }
 
+    /// <summary>Ordem das abas (nomes); as que faltam vão no fim, na ordem dos módulos.</summary>
+    public static string[] PageOrder { get => Get("PageOrder", "").Split('|', StringSplitOptions.RemoveEmptyEntries); set => Set("PageOrder", string.Join("|", value)); }
+    /// <summary>Abas escondidas (os módulos delas seguem funcionando na compacta).</summary>
+    public static string[] HiddenPages { get => Get("HiddenPages", "").Split('|', StringSplitOptions.RemoveEmptyEntries); set => Set("HiddenPages", string.Join("|", value)); }
+    /// <summary>Sem nada acontecendo e sem o mouse por perto, a compacta fica quase transparente.</summary>
+    public static bool IdleFade { get => Get("IdleFade", 0) == 1; set => Set("IdleFade", value ? 1 : 0); }
+
     // ---- aparência (cores em 0xRRGGBB)
 
     public static string FontName { get => Get("FontName", "Segoe UI Variable Text"); set => Set("FontName", value); }

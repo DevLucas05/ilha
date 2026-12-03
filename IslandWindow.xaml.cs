@@ -87,8 +87,8 @@ public partial class IslandWindow : Window
             m.ExpandedView.Margin = new Thickness(0, 0, 0, 14);
             m.Changed += OnModuleChanged;
         }
-        _pages = modules.Select(m => m.Page).Distinct().ToList();
-        foreach (var page in _pages)
+        _allPages = modules.Select(m => m.Page).Distinct().ToList();
+        foreach (var page in _allPages)
         {
             // Ícone (o nome aparece ao passar o mouse): em texto, mais de cinco abas não cabem na ilha.
             var first = modules.First(m => m.Page == page);
@@ -98,8 +98,9 @@ public partial class IslandWindow : Window
             tab.ToolTip = page;
             tab.Margin = new Thickness(1, 0, 1, 0);
             tab.Padding = new Thickness(7, 4, 7, 4);   // 10+ abas: precisam caber nos 356 px da ilha aberta
-            _tabs.Children.Add(tab);
+            _tabButtons[page] = tab;
         }
+        ApplyTabs();
         ShowPage(_pages[0]);
         _deferred.Tick += (_, _) => { _deferred.Stop(); OnModuleChanged(); };
         ((Grid)Island.Child).Children.Insert(0, _handleBar);   // a alça, por baixo do conteúdo
@@ -129,6 +130,7 @@ public partial class IslandWindow : Window
                 Settings.HideIn.Contains(front, StringComparer.OrdinalIgnoreCase);
             FollowFrontApp(front);
             FollowCursorScreen();
+            WatchIdle();
             if (hide == !IsVisible) return;
             if (hide) { Unlock(restoreFocus: false); Hide(); }
             else Show();
@@ -163,6 +165,7 @@ public partial class IslandWindow : Window
             return;
         }
         ShowCompact(shown);
+        if (_active.Count > 0) Unfade();
         if (_open) FitOpenHeight();
     }
 
@@ -203,7 +206,30 @@ public partial class IslandWindow : Window
 
     // ---- abas da ilha aberta: cada módulo diz a sua (IIslandModule.Page); a última escolhida fica
 
-    readonly List<string> _pages;
+    readonly List<string> _allPages;
+    readonly Dictionary<string, Button> _tabButtons = [];
+    List<string> _pages = [];
+
+    /// <summary>Todas as abas, na ordem e com a visibilidade das Configurações (a tela de Configurações lista).</summary>
+    public IEnumerable<(string Page, bool Visible)> Pages =>
+        Ordered().Select(p => (p, !Settings.HiddenPages.Contains(p)));
+
+    IEnumerable<string> Ordered()
+    {
+        var order = Settings.PageOrder.Where(_allPages.Contains).ToList();
+        return order.Concat(_allPages.Except(order));
+    }
+
+    // Abas na ordem escolhida, sem as escondidas (sempre sobra uma). A aba aberta escondida volta para a primeira.
+    void ApplyTabs()
+    {
+        var hidden = Settings.HiddenPages;
+        _pages = Ordered().Where(p => !hidden.Contains(p)).ToList();
+        if (_pages.Count == 0) _pages = [_allPages[0]];
+        _tabs.Children.Clear();
+        foreach (var page in _pages) _tabs.Children.Add(_tabButtons[page]);
+        if (_page.Length > 0 && !_pages.Contains(_page)) ShowPage(_pages[0]);
+    }
     readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) };
 
     string _page = "";
@@ -340,6 +366,7 @@ public partial class IslandWindow : Window
         _solidBackground = Settings.SolidBackground;
         // Flutuante: solta do topo, borda de brilho em volta toda; entalhe: colado, sem borda em cima.
         _floating = Settings.Floating;
+        if (_tabButtons.Count > 0) ApplyTabs();
         Island.Margin = new Thickness(0, _floating ? FloatGap : 0, 0, 0);
         Island.BorderThickness = _floating ? new Thickness(1) : new Thickness(1, 0, 1, 1);
         ApplyOpenness();
@@ -396,6 +423,7 @@ public partial class IslandWindow : Window
     void Island_MouseEnter(object sender, MouseEventArgs e)
     {
         _closeDelay.Stop();
+        Unfade();
         if (!_open && !Tucked) _openDelay.Start();   // alça: só o clique traz de volta (o topo da tela é passagem do mouse)
     }
 
@@ -659,9 +687,30 @@ public partial class IslandWindow : Window
     void StopYield()
     {
         _yielding = false;
+        _faded = false;
         Native.SetClickThrough(_hwnd, false);
         FadeContent(1, 180);
         if (CursorOnIsland() && !_open) _openDelay.Start();   // descansou nela: segue como um hover normal
+    }
+
+    // Transparência quando ociosa (Configurações): nada acontecendo e o mouse longe por 5 s, a compacta vai a 35%;
+    // hover ou atividade nova trazem de volta na hora.
+    bool _faded;
+    long _idleSince = Environment.TickCount64;
+
+    void WatchIdle()
+    {
+        bool idle = Settings.IdleFade && !_open && !_yielding && !Tucked && IsVisible && _active.Count == 0 && !CursorOnIsland();
+        long now = Environment.TickCount64;
+        if (!idle) { _idleSince = now; Unfade(); return; }
+        if (!_faded && now - _idleSince > 5000) { _faded = true; FadeContent(0.35, 600); }
+    }
+
+    void Unfade()
+    {
+        if (!_faded) return;
+        _faded = false;
+        FadeContent(1, 200);
     }
 
     void FadeContent(double to, int ms)
@@ -732,7 +781,7 @@ public partial class IslandWindow : Window
         UpdateStatus();
         // Ilha inteligente: abre na aba do que a compacta mostra (timer rodando abre o Timer), com o ativo em cima.
         // O menu do botão direito já pôs o conteúdo dele; fechando, as abas voltam.
-        if (open && !_menuShown) ShowPage(_shown is { Priority: > 1 } activity ? activity.Page : _page);
+        if (open && !_menuShown) ShowPage(_shown is { Priority: > 1 } activity && _pages.Contains(activity.Page) ? activity.Page : _page);
         if (!open && _menuShown) { _menuShown = false; ShowPage(_page); }
         if (open) FitOpenHeight();
         // "Efeitos de animação" desligado no Windows: abre e fecha sem animar.
