@@ -26,7 +26,10 @@ static class Ui
         VerticalAlignment = VerticalAlignment.Center,
     };
 
-    /// <summary>Botão no estilo do App.xaml. <paramref name="content"/> é um glifo do Segoe Fluent Icons, ou texto se <paramref name="text"/>.</summary>
+    /// <summary>"4:32" ou "1:02:03".</summary>
+    public static string Clock(TimeSpan t) => t.ToString(t.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
+
+    /// <summary>Botão no estilo dos recursos da IslandWindow. <paramref name="content"/> é um glifo do Segoe Fluent Icons, ou texto se <paramref name="text"/>.</summary>
     public static Button Button(string content, double size, Action onClick, bool text = false)
     {
         var b = new Button { Content = content, FontSize = size };

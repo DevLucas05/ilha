@@ -199,11 +199,9 @@ sealed class MusicModule : IIslandModule
         var at = Interpolate(_pos, _posAt, DateTimeOffset.Now, _playing, _end) - _start;
         at = TimeSpan.FromTicks(Math.Clamp(at.Ticks, 0, length.Ticks));
         _progress.ScaleX = at / length;
-        _elapsed.Text = Clock(at);
-        _remaining.Text = "-" + Clock(length - at);
+        _elapsed.Text = Ui.Clock(at);
+        _remaining.Text = "-" + Ui.Clock(length - at);
     }
-
-    static string Clock(TimeSpan t) => t.ToString(t.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
 
     void AnimateWave(bool on)
     {
