@@ -406,7 +406,7 @@ public partial class IslandWindow : Window
         Native.NoActivate(hwnd);
         // Ctrl+Alt+O abre e trava a ilha (ou fecha, se já travada), como no Atoll; ocupado por outro app, fica sem.
         HwndSource.FromHwnd(hwnd).AddHook(WndProc);
-        Native.RegisterCtrlAltHotKey(hwnd, HotKeyOpen, 'O');
+        HotkeyRegistered = Native.RegisterCtrlAltHotKey(hwnd, HotKeyOpen, 'O');
         // Fora das capturas sempre: os prints das ações rápidas não pegam a ilha, com vidro ou sem.
         // Vidro: só com "Efeitos de transparência" ligado no Windows e com a janela fora das capturas.
         bool excluded = Native.ExcludeFromCapture(hwnd);
@@ -883,12 +883,22 @@ public partial class IslandWindow : Window
 
     void WatchLightGraphics()
     {
-        void Update() => _lightGraphics = (RenderCapability.Tier >> 16) < 2 ||
+        void Update() => _lightGraphics = (RenderCapability.Tier >> 16) < 2 || Diagnostics.SafeMode ||
             Windows.System.Power.PowerManager.EnergySaverStatus == Windows.System.Power.EnergySaverStatus.On;
         Update();
         RenderCapability.TierChanged += (_, _) => Update();
         Windows.System.Power.PowerManager.EnergySaverStatusChanged += (_, _) => Dispatcher.BeginInvoke(Update);
     }
+
+    /// <summary>O Ctrl+Alt+O ficou com a ilha (outro programa pode ter pego antes).</summary>
+    public bool HotkeyRegistered { get; private set; }
+
+    /// <summary>Para o diagnóstico: "vidro" ou por que a ilha está sem ele.</summary>
+    public string BackgroundState =>
+        !TransparencyEnabled() ? "sólido (Efeitos de transparência desligados no Windows)" :
+        Diagnostics.SafeMode ? "sólido (modo leve: a última abertura caiu com erro)" :
+        _lightGraphics ? "sólido (gráficos leves: sem aceleração de vídeo ou economia de energia)" :
+        _solidBackground ? "sólido (escolhido na Aparência)" : "vidro";
 
     static bool TransparencyEnabled()
     {

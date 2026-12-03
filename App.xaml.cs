@@ -53,6 +53,9 @@ public partial class App : Application
             return;
         }
 #endif
+        // Erro que derruba a ilha fica anotado: diagnóstico e modo leve na próxima abertura.
+        DispatcherUnhandledException += (_, ex) => Diagnostics.LogCrash(ex.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) => { if (ex.ExceptionObject is Exception crash) Diagnostics.LogCrash(crash); };
         // Uma ilha só: o atalho clicado com a ilha já aberta (pelo início do Windows) não abre outra.
         _single = new Mutex(true, @"Local\Ilha", out bool first);
         if (!first) { Shutdown(); return; }
@@ -68,6 +71,8 @@ public partial class App : Application
             ContextMenuStrip = TrayMenu(island),
             Visible = true,
         };
+        if (Diagnostics.SafeMode)
+            _tray.ShowBalloonTip(8000, "Ilha em modo leve", "A última abertura caiu com erro; desta vez sem o vidro. Detalhes em Configurações › Diagnóstico.", Forms.ToolTipIcon.Warning);
     }
 
     // A ordem define a ordem das abas e, dentro de cada aba, a ordem das views.

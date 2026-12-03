@@ -179,6 +179,30 @@ sealed class SettingsWindow : Window
             }
         }
         FillTabs();
+
+        // Diagnóstico: o que funciona nesta máquina, item a item; o relatório copia para mandar a alguém.
+        panel.Children.Add(Header("Diagnóstico"));
+        var results = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+        string report = "";
+        var check = new Button { Content = "Conferir agora", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 8, 0, 0) };
+        var copy = new Button { Content = "Copiar relatório", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 8, 0, 0), IsEnabled = false };
+        check.Click += async (_, _) =>
+        {
+            check.IsEnabled = false;
+            results.Children.Clear();
+            var items = await Diagnostics.CheckAsync();
+            foreach (var (ok, text) in items)
+                results.Children.Add(new TextBlock
+                {
+                    Text = (ok switch { true => "✓  ", false => "✗  ", null => "•  " }) + text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2),
+                    Foreground = ok == false ? new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B)) : Fg,
+                });
+            report = string.Join(Environment.NewLine, items.Select(i => (i.Ok switch { true => "[ok] ", false => "[falha] ", null => "[info] " }) + i.Text));
+            check.IsEnabled = copy.IsEnabled = true;
+        };
+        copy.Click += (_, _) => { try { Clipboard.SetText(report); copy.Content = "Copiado"; } catch (System.Runtime.InteropServices.ExternalException) { } };
+        panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { check, copy } });
+        panel.Children.Add(results);
         Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
