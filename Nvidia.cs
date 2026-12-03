@@ -44,29 +44,11 @@ static class Nvidia
     }));
 
     /// <summary>Aperta o atalho da NVIDIA; false se ele não existe ou o Windows recusou as teclas.</summary>
-    public static bool Press(string name)
-    {
-        if (Hotkey(name) is not { } keys) return false;
-        var inputs = new List<Input>();
-        foreach (var k in keys) inputs.Add(KeyInput(k, up: false));
-        for (int i = keys.Length - 1; i >= 0; i--) inputs.Add(KeyInput(keys[i], up: true));
-        // SendInput devolve quantas entraram; 0 com o tamanho do INPUT errado ou com outra janela de admin na frente.
-        return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<Input>()) == inputs.Count;
-    }
-
-    static Input KeyInput(int vk, bool up) =>
-        new() { Type = 1, Key = new KeybdInput { Vk = (ushort)vk, Scan = (ushort)MapVirtualKey((uint)vk, 0), Flags = up ? 2u : 0 } };
+    public static bool Press(string name) => Hotkey(name) is { } keys && Native.SendChord(keys);
 
     static byte[]? Binary(string name)
     {
         using var key = Registry.CurrentUser.OpenSubKey(Key);
         return key?.GetValue(name) as byte[];
     }
-
-    [StructLayout(LayoutKind.Sequential)] struct KeybdInput { public ushort Vk, Scan; public uint Flags, Time; public IntPtr Extra; }
-    // INPUT do Windows: a união tem o tamanho do MOUSEINPUT (32 bytes no x64); Pad completa.
-    [StructLayout(LayoutKind.Sequential)] struct Input { public uint Type; public KeybdInput Key; public long Pad; }
-
-    [DllImport("user32.dll")] static extern uint SendInput(uint count, Input[] inputs, int size);
-    [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
 }

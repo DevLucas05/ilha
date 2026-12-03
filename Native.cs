@@ -88,6 +88,31 @@ static class Native
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern uint ExtractIconEx(string file, int index, IntPtr[] large, IntPtr small, uint count);
 
+    [StructLayout(LayoutKind.Sequential)] struct KeybdInput { public ushort Vk, Scan; public uint Flags, Time; public IntPtr Extra; }
+    // INPUT do Windows: a união tem o tamanho do MOUSEINPUT (32 bytes no x64); Pad completa.
+    [StructLayout(LayoutKind.Sequential)] struct Input { public uint Type; public KeybdInput Key; public long Pad; }
+    [DllImport("user32.dll")] static extern uint SendInput(uint count, Input[] inputs, int size);
+    [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
+
+    /// <summary>
+    /// Aperta um atalho (modificadores primeiro, ex.: Alt+F10, Win+H) como se fosse o teclado. Com scan code: a NVIDIA
+    /// ignora tecla simulada sem ele. false se o Windows recusou (programa de administrador na frente).
+    /// </summary>
+    public static bool SendChord(params int[] keys)
+    {
+        var inputs = new List<Input>();
+        foreach (var k in keys) inputs.Add(KeyInput(k, up: false));
+        for (int i = keys.Length - 1; i >= 0; i--) inputs.Add(KeyInput(keys[i], up: true));
+        return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<Input>()) == inputs.Count;
+    }
+
+    // Teclas Windows (0x5B/0x5C) são "estendidas": sem a marca, o Windows não as reconhece como Win.
+    static Input KeyInput(int vk, bool up) => new()
+    {
+        Type = 1,
+        Key = new KeybdInput { Vk = (ushort)vk, Scan = (ushort)MapVirtualKey((uint)vk, 0), Flags = (up ? 2u : 0) | (vk is 0x5B or 0x5C ? 1u : 0) },
+    };
+
     [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
 
     /// <summary>Pasta conhecida do Windows (FOLDERID_*), onde o usuário a pôs; null se não houver.</summary>
