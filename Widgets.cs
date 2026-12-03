@@ -19,7 +19,7 @@ namespace Ilha;
 /// </summary>
 static class Widgets
 {
-    public static readonly string[] Kinds = ["Relógio", "Sistema"];
+    public static readonly string[] Kinds = ["Relógio", "Sistema", "Notas", "Fotos", "Clima"];
     const string Key = @"Software\Ilha\Widgets";
     static readonly List<WidgetWindow> Open = [];
     static readonly DispatcherTimer Watch = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -77,6 +77,9 @@ static class Widgets
         {
             "Relógio" => new ClockWidget(),
             "Sistema" => new SystemWidget(),
+            "Notas" => new NoteWidget(id),
+            "Fotos" => new PhotoWidget(key.GetValue("Folder") as string),
+            "Clima" => new WeatherWidget(),
             _ => null,
         };
         if (content == null) return;

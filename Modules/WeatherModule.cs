@@ -28,6 +28,10 @@ sealed class WeatherModule : IIslandModule
     readonly StackPanel _hours = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
     (double Lat, double Lon, string Name)? _where = Load();
 
+    /// <summary>Última leitura (temperatura, condição, cidade), para o widget de clima não consultar de novo.</summary>
+    public static (string Temp, string Condition, string Place)? Last { get; private set; }
+    public static event Action? Updated;
+
     public FrameworkElement CompactView { get; } = new Grid();
     public FrameworkElement ExpandedView { get; }
     public int Priority => 0;
@@ -136,6 +140,8 @@ sealed class WeatherModule : IIslandModule
         var rain = hourly.GetProperty("precipitation_probability").EnumerateArray().Select(t => t.ValueKind == JsonValueKind.Number ? t.GetInt32() : 0).ToList();
         var now = DateTime.Parse(current.GetProperty("time").GetString()!, CultureInfo.InvariantCulture);
         _advice.Text = Advice(times, rain, now) ?? "Sem chuva nas próximas 12 horas";
+        Last = (_temp.Text, _condition.Text, _where?.Name ?? "");
+        Updated?.Invoke();
         _hours.Children.Clear();
         for (int i = 0, shown = 0; i < times.Count && shown < 8; i++)
         {
