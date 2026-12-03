@@ -63,7 +63,8 @@ public partial class IslandWindow : Window
             // _pressed: num arraste rápido o cursor pode sair da ilha por um quadro; isso não é "clique fora"
             if (Native.KeyDown(Native.VK_ESCAPE)) Unlock(restoreFocus: true);
             // Clique fora: quem recebeu o clique fica com o foco, então não devolve para a janela anterior.
-            else if (Native.MouseDown() && !CursorOnIsland() && !_pressed) Unlock(restoreFocus: false);
+            // Mouse.Captured: arrastando uma barra ou segurando um botão da ilha, sair dela com o cursor não é clique fora.
+            else if (Native.MouseDown() && !CursorOnIsland() && !_pressed && Mouse.Captured == null) Unlock(restoreFocus: false);
         };
         Deactivated += (_, _) => { if (_hasKeyboard) Unlock(restoreFocus: false); };
         // Some com jogo, vídeo ou apresentação em tela cheia e volta quando eles saem.

@@ -7,6 +7,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Windows.Media;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
@@ -27,8 +28,8 @@ sealed class MusicModule : IIslandModule
     readonly ScaleTransform[] _bars = new ScaleTransform[4];
     readonly TextBlock _title = Ui.Label(15, Ui.Text, FontWeights.SemiBold), _artist = Ui.Label(13, Ui.Dim);
     readonly TextBlock _elapsed = Ui.Label(11, Ui.Dim), _remaining = Ui.Label(11, Ui.Dim);
-    readonly ScaleTransform _progress = new(0, 1);
-    readonly Button _playPause;
+    readonly ScrubBar _progress;
+    readonly Button _playPause, _shuffle, _repeat;
     GlobalSystemMediaTransportControlsSessionManager? _manager;
     Session? _session;
     bool _playing;
@@ -66,26 +67,24 @@ sealed class MusicModule : IIslandModule
 
         // Aberta: capa + título/artista, progresso com tempos, e os botões.
         var head = new DockPanel { Children = { _bigCover, new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist } } } };
-        var bar = new Grid
-        {
-            Height = 4, Margin = new Thickness(0, 14, 0, 4),
-            Children =
-            {
-                new Border { Background = Ui.Track, CornerRadius = new CornerRadius(2) },
-                new Border { Background = _accent, CornerRadius = new CornerRadius(2), RenderTransform = _progress },
-            },
-        };
+        // Arrastar a barra muda a posição da música (se o player deixar).
+        var bar = _progress = new ScrubBar(_accent) { Margin = new Thickness(0, 8, 0, -2) };
+        _progress.Committed += Seek;
         _remaining.HorizontalAlignment = HorizontalAlignment.Right;
         var times = new Grid { Children = { _elapsed, _remaining } };
         _playPause = Ui.Button(PlayGlyph, 22, () => Control(s => s.TryTogglePlayPauseAsync()));
+        _shuffle = Ui.Button("", 13, () => Control(s => s.TryChangeShuffleActiveAsync(!(s.GetPlaybackInfo().IsShuffleActive ?? false))));
+        _repeat = Ui.Button("", 13, () => Control(s => s.TryChangeAutoRepeatModeAsync(NextRepeat(s.GetPlaybackInfo().AutoRepeatMode))));
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
             Children =
             {
+                _shuffle,
                 Ui.Button(PrevGlyph, 16, () => Control(s => s.TrySkipPreviousAsync())),
                 _playPause,
                 Ui.Button(NextGlyph, 16, () => Control(s => s.TrySkipNextAsync())),
+                _repeat,
             },
         };
         ExpandedView = new StackPanel { Visibility = Visibility.Collapsed, Children = { head, bar, times, buttons } };
@@ -156,8 +155,33 @@ sealed class MusicModule : IIslandModule
     void OnPlayback(Session s, PlaybackInfoChangedEventArgs e) => _ui.InvokeAsync(ReadPlayback);
     void OnTimeline(Session s, TimelinePropertiesChangedEventArgs e) => _ui.InvokeAsync(ReadTimeline);
 
+    // Desligado → repetir a lista → repetir a faixa → desligado.
+    static MediaPlaybackAutoRepeatMode NextRepeat(MediaPlaybackAutoRepeatMode? mode) => mode switch
+    {
+        MediaPlaybackAutoRepeatMode.List => MediaPlaybackAutoRepeatMode.Track,
+        MediaPlaybackAutoRepeatMode.Track => MediaPlaybackAutoRepeatMode.None,
+        _ => MediaPlaybackAutoRepeatMode.List,
+    };
+
+    // O que o player deixa controlar: arrastar a posição, aleatório e repetir. O que ele não oferece some.
+    void ReadControls()
+    {
+        GlobalSystemMediaTransportControlsSessionPlaybackInfo? info = null;
+        try { info = _session?.GetPlaybackInfo(); }
+        catch (Exception) { /* sessão sumiu */ }
+        var can = info?.Controls;
+        _progress.IsHitTestVisible = can?.IsPlaybackPositionEnabled == true;
+        _shuffle.Visibility = can?.IsShuffleEnabled == true ? Visibility.Visible : Visibility.Collapsed;
+        _repeat.Visibility = can?.IsRepeatEnabled == true ? Visibility.Visible : Visibility.Collapsed;
+        _shuffle.Foreground = info?.IsShuffleActive == true ? _accent : Ui.Dim;
+        var mode = info?.AutoRepeatMode;
+        _repeat.Content = mode == MediaPlaybackAutoRepeatMode.Track ? "" : "";
+        _repeat.Foreground = mode is MediaPlaybackAutoRepeatMode.List or MediaPlaybackAutoRepeatMode.Track ? _accent : Ui.Dim;
+    }
+
     void ReadPlayback()
     {
+        ReadControls();
         bool playing;
         try { playing = _session != null && IsPlaying(_session); }
         catch (Exception) { playing = false; }
@@ -195,10 +219,10 @@ sealed class MusicModule : IIslandModule
     void UpdateProgress()
     {
         var length = _end - _start;
-        if (length <= TimeSpan.Zero) { _progress.ScaleX = 0; _elapsed.Text = _remaining.Text = ""; return; }
+        if (length <= TimeSpan.Zero) { _progress.Value = 0; _elapsed.Text = _remaining.Text = ""; return; }
         var at = Interpolate(_pos, _posAt, DateTimeOffset.Now, _playing, _end) - _start;
         at = TimeSpan.FromTicks(Math.Clamp(at.Ticks, 0, length.Ticks));
-        _progress.ScaleX = at / length;
+        _progress.Value = at / length;
         _elapsed.Text = Ui.Clock(at);
         _remaining.Text = "-" + Ui.Clock(length - at);
     }
@@ -218,6 +242,19 @@ sealed class MusicModule : IIslandModule
             _bars[i].BeginAnimation(ScaleTransform.ScaleYProperty, anim);
             _bars[i].ScaleY = on ? 0.6 : 0.3;
         }
+    }
+
+    // Otimista: a barra e o tempo já pulam; o player confirma depois pela linha do tempo.
+    async void Seek(double fraction)
+    {
+        var s = _session;
+        var length = _end - _start;
+        if (s == null || length <= TimeSpan.Zero) return;
+        var target = _start + length * fraction;
+        (_pos, _posAt) = (target, DateTimeOffset.Now);
+        UpdateProgress();
+        try { await s.TryChangePlaybackPositionAsync(target.Ticks); }
+        catch (Exception) { /* o player fechou */ }
     }
 
     async void Control(Func<Session, Windows.Foundation.IAsyncOperation<bool>> action)
