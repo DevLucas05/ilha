@@ -104,6 +104,12 @@ sealed class SettingsWindow : Window
         solid.Click += (_, _) => Settings.SolidBackground = solid.IsChecked == true;
         panel.Children.Add(solid);
         panel.Children.Add(Hint("No vidro, a cor do fundo tinge a película. Sólido também gasta menos, porque a ilha para de copiar a tela."));
+        var animate = new CheckBox { Content = "Animações sempre, mesmo com as do Windows desligadas", Foreground = Fg, IsChecked = Settings.AlwaysAnimate, Margin = new Thickness(0, 8, 0, 4) };
+        animate.Click += (_, _) => Settings.AlwaysAnimate = animate.IsChecked == true;
+        panel.Children.Add(animate);
+        panel.Children.Add(Hint(SystemParameters.ClientAreaAnimation
+            ? "As animações do Windows estão ligadas: a ilha já se mexe."
+            : "As animações do Windows estão desligadas (Mostrar animações no Windows). Sem esta opção, a ilha fica parada."));
         var reset = new Button { Content = "Restaurar a aparência padrão", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 10, 0, 0) };
         reset.Click += (_, _) => { Settings.ResetAppearance(); Close(); ShowOrFocus(); };   // reabre para os controles mostrarem o padrão
         panel.Children.Add(reset);

@@ -31,7 +31,10 @@ static class Settings
     /// <summary>Fundo de cor sólida em vez do vidro (também não copia a tela, então gasta menos).</summary>
     public static bool SolidBackground { get => Get("SolidBackground", 0) == 1; set => Set("SolidBackground", value ? 1 : 0); }
 
-    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground"];
+    /// <summary>Animar a ilha mesmo com as animações do Windows desligadas (o padrão segue o Windows).</summary>
+    public static bool AlwaysAnimate { get => Get("AlwaysAnimate", 0) == 1; set => Set("AlwaysAnimate", value ? 1 : 0); }
+
+    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate"];
 
     public static void ResetAppearance()
     {

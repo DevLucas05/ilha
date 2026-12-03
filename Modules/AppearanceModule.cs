@@ -13,7 +13,7 @@ sealed class AppearanceModule : IIslandModule
     static readonly (string Name, string Family)[] Fonts =
         [("Padrão", "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
-    readonly Button _glass, _solid;
+    readonly Button _glass, _solid, _followWindows, _always;
     readonly List<(Button Button, string Family)> _fonts = [];
 
     public FrameworkElement CompactView { get; } = new Grid();
@@ -59,6 +59,11 @@ sealed class AppearanceModule : IIslandModule
         }
         AddRow("Fonte", fonts);
 
+        // As animações do Windows desligadas ("melhor desempenho") paravam a ilha inteira; aqui dá para mantê-la animada.
+        _followWindows = Chip("Seguir o Windows", () => Settings.AlwaysAnimate = false);
+        _always = Chip("Sempre", () => Settings.AlwaysAnimate = true);
+        AddRow("Animações", new WrapPanel { Children = { _followWindows, _always } });
+
         var more = Chip("Mais opções…", SettingsWindow.ShowOrFocus);
         var reset = Chip("Restaurar padrão", Settings.ResetAppearance);
         AddRow("", new WrapPanel { Children = { more, reset } });
@@ -82,6 +87,8 @@ sealed class AppearanceModule : IIslandModule
         string font = Settings.FontName;
         Light(_glass, !solid);
         Light(_solid, solid);
+        Light(_followWindows, !Settings.AlwaysAnimate);
+        Light(_always, Settings.AlwaysAnimate);
         foreach (var (button, family) in _fonts) Light(button, family == font);
     }
 

@@ -68,9 +68,16 @@ static class Ui
 
     static Ui() => Debug.Assert(Dimmed(Color.FromRgb(0xF5, 0xF5, 0xF5)) == Color.FromRgb(0xB4, 0xB4, 0xB4));
 
-    /// <summary>Aplica a fonte e as cores das Configurações. Roda no início e a cada Settings.Changed.</summary>
+    /// <summary>
+    /// A ilha se mexe? Segue "Mostrar animações" do Windows (movimento reduzido), a não ser que o usuário peça
+    /// animações sempre na aba Aparência. Lido de novo a cada Settings.Changed.
+    /// </summary>
+    public static bool Motion { get; private set; } = SystemParameters.ClientAreaAnimation;
+
+    /// <summary>Aplica a fonte, as cores e o movimento das Configurações. Roda no início e a cada Settings.Changed.</summary>
     public static void ApplyTheme()
     {
+        Motion = Settings.AlwaysAnimate || SystemParameters.ClientAreaAnimation;
         Text.Color = Rgb(Settings.TextColor);
         Dim.Color = Dimmed(Text.Color);
         Accent.Color = Rgb(Settings.AccentColor);

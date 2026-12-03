@@ -344,7 +344,7 @@ sealed class MusicModule : IIslandModule
 
     void AnimateWave(bool on)
     {
-        if (on && SystemParameters.ClientAreaAnimation)
+        if (on && Ui.Motion)
         {
             if (_waveTick.IsEnabled) return;
             try { _meter ??= CoreAudio.DefaultMeter(); }
@@ -422,7 +422,7 @@ sealed class MusicModule : IIslandModule
         Brush coverBrush = cover == null ? Ui.Track : new ImageBrush(cover) { Stretch = Stretch.UniformToFill };
         _smallCover.Background = _bigCover.Background = coverBrush;
         var accent = cover == null ? NoAccent : Accent(cover);
-        _accent.BeginAnimation(SolidColorBrush.ColorProperty, SystemParameters.ClientAreaAnimation
+        _accent.BeginAnimation(SolidColorBrush.ColorProperty, Ui.Motion
             ? new ColorAnimation(accent, TimeSpan.FromMilliseconds(400))
             : null);
         _accent.Color = accent;

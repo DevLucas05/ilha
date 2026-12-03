@@ -426,7 +426,7 @@ public partial class IslandWindow : Window
         if (_dragging)
         {
             var v = DragVelocity();
-            if (v.Length > 0.4 && SystemParameters.ClientAreaAnimation) StartInertia(v);
+            if (v.Length > 0.4 && Ui.Motion) StartInertia(v);
             else EndDrag();
         }
         _pressed = _dragging = false;
@@ -489,9 +489,9 @@ public partial class IslandWindow : Window
     void FadeContent(double to, int ms)
     {
         var root = (UIElement)Content;
-        root.BeginAnimation(OpacityProperty, SystemParameters.ClientAreaAnimation
+        root.BeginAnimation(OpacityProperty, Ui.Motion
             ? new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) : null);
-        if (!SystemParameters.ClientAreaAnimation) root.Opacity = to;
+        if (!Ui.Motion) root.Opacity = to;
     }
 
     // ---- inércia: solta com velocidade, a ilha desliza e para com atrito
@@ -553,13 +553,13 @@ public partial class IslandWindow : Window
         _open = open;
         if (open) FitOpenHeight();
         // "Efeitos de animação" desligado no Windows: abre e fecha sem animar.
-        BeginAnimation(OpennessProperty, SystemParameters.ClientAreaAnimation
+        BeginAnimation(OpennessProperty, Ui.Motion
             ? new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(250))
             {
                 EasingFunction = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut },
             }
             : null);
-        if (!SystemParameters.ClientAreaAnimation) SetValue(OpennessProperty, open ? 1.0 : 0.0);
+        if (!Ui.Motion) SetValue(OpennessProperty, open ? 1.0 : 0.0);
     }
 
     void ApplyOpenness()
