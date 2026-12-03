@@ -1,5 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -54,6 +58,7 @@ sealed class MusicModule : IIslandModule
         Debug.Assert(Interpolate(TimeSpan.FromSeconds(58), t0, t0.AddSeconds(5), true, TimeSpan.FromSeconds(60)) == TimeSpan.FromSeconds(60));
         Debug.Assert(Accent([0, 0, 200, 255]) == Color.FromRgb(230, 0, 0));
         Debug.Assert(SameApp("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify") && !SameApp("308046B0AF4A39CB", "Firefox"));
+        Debug.Assert(ParseLrc("[00:12.50] oi\n[01:02.00] tchau").SequenceEqual([(TimeSpan.FromSeconds(12.5), "oi"), (TimeSpan.FromSeconds(62), "tchau")]));
     }
 
     public MusicModule()
@@ -107,7 +112,10 @@ sealed class MusicModule : IIslandModule
         _playerVolume.Margin = new Thickness(4, 0, 0, 0);
         DockPanel.SetDock(_playerMute, Dock.Left);
         _volumeRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed, Children = { _playerMute, _playerVolume } };
-        ExpandedView = new StackPanel { Visibility = Visibility.Collapsed, Children = { head, bar, times, buttons, _volumeRow } };
+        _lyricNow.TextWrapping = _lyricNext.TextWrapping = TextWrapping.Wrap;
+        _lyricNow.TextTrimming = _lyricNext.TextTrimming = TextTrimming.None;
+        _lyricsView = new StackPanel { Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed, Children = { _lyricNow, _lyricNext } };
+        ExpandedView = new StackPanel { Visibility = Visibility.Collapsed, Children = { head, bar, times, buttons, _volumeRow, _lyricsView } };
 
         _tick.Tick += (_, _) => UpdateProgress();
         _ = StartAsync();
@@ -259,6 +267,61 @@ sealed class MusicModule : IIslandModule
         return end > TimeSpan.Zero && p > end ? end : p;
     }
 
+    // ---- letras sincronizadas pelo LRCLIB (sem chave): a linha de agora e a próxima. Só título e artista saem.
+
+    static readonly HttpClient Http = CreateHttp();
+    readonly TextBlock _lyricNow = Ui.Label(13, Ui.Text, FontWeights.SemiBold), _lyricNext = Ui.Label(12, Ui.Dim);
+    readonly StackPanel _lyricsView;
+    List<(TimeSpan At, string Line)> _lyrics = [];
+    string _lyricsKey = "";
+
+    static HttpClient CreateHttp()
+    {
+        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Ilha/1.0");   // o LRCLIB pede para os apps se identificarem
+        return http;
+    }
+
+    async Task LoadLyricsAsync(string title, string artist, TimeSpan length)
+    {
+        string key = artist + "|" + title;
+        if (key == _lyricsKey) return;
+        _lyricsKey = key;
+        _lyrics = [];
+        _lyricsView.Visibility = Visibility.Collapsed;
+        if (title.Length == 0) return;
+        try
+        {
+            var url = $"https://lrclib.net/api/get?track_name={Uri.EscapeDataString(title)}&artist_name={Uri.EscapeDataString(artist)}"
+                + (length > TimeSpan.Zero ? $"&duration={(int)length.TotalSeconds}" : "");
+            using var response = await Http.GetAsync(url);
+            if (!response.IsSuccessStatusCode) return;   // 404: sem letra para esta faixa
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (key != _lyricsKey) return;   // trocou de faixa enquanto buscava
+            if (json.RootElement.TryGetProperty("syncedLyrics", out var synced) && synced.ValueKind == JsonValueKind.String)
+                _lyrics = ParseLrc(synced.GetString()!);
+            UpdateProgress();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException) { /* sem rede: sem letra */ }
+    }
+
+    // "[01:02.50] texto" → (1:02,5, "texto"); linhas sem horário ficam de fora.
+    static List<(TimeSpan At, string Line)> ParseLrc(string lrc) =>
+        lrc.Split('\n')
+            .Select(line => Regex.Match(line.Trim(), @"^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$"))
+            .Where(m => m.Success)
+            .Select(m => (TimeSpan.FromMinutes(int.Parse(m.Groups[1].Value)) + TimeSpan.FromSeconds(double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)), m.Groups[3].Value))
+            .ToList();
+
+    void ShowLyrics(TimeSpan at)
+    {
+        int i = _lyrics.FindLastIndex(l => l.At <= at);
+        _lyricsView.Visibility = _lyrics.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        string now = i >= 0 ? _lyrics[i].Line : "", next = i + 1 < _lyrics.Count ? _lyrics[i + 1].Line : "";
+        if (_lyricNow.Text != now) _lyricNow.Text = now.Length > 0 ? now : "♪";
+        if (_lyricNext.Text != next) _lyricNext.Text = next;
+    }
+
     void UpdateProgress()
     {
         var length = _end - _start;
@@ -267,6 +330,7 @@ sealed class MusicModule : IIslandModule
         at = TimeSpan.FromTicks(Math.Clamp(at.Ticks, 0, length.Ticks));
         _progress.Value = at / length;
         _vinylRing.Data = Ui.Arc(at / length, 24, 2);
+        ShowLyrics(at + _start);
         _elapsed.Text = Ui.Clock(at);
         _remaining.Text = "-" + Ui.Clock(length - at);
     }
@@ -353,6 +417,7 @@ sealed class MusicModule : IIslandModule
         var cover = await LoadCoverAsync(thumbnail);
         if (!ReferenceEquals(s, _session)) return;   // trocou de sessão durante a leitura
         _title.Text = title.Length > 0 ? title : "Nada tocando";
+        _ = LoadLyricsAsync(title, artist, _end - _start);
         _artist.Text = artist;
         Brush coverBrush = cover == null ? Ui.Track : new ImageBrush(cover) { Stretch = Stretch.UniformToFill };
         _smallCover.Background = _bigCover.Background = coverBrush;
