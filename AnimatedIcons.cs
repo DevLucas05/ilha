@@ -227,3 +227,43 @@ sealed class CheckIcon : MorphIcon
     /// <summary>Desenha de novo, do começo (cada cópia nova).</summary>
     public void Play() => Draw(_check, 29.7, 420, show: true);
 }
+
+/// <summary>Coração que enche de vermelho e dá um pulo ao favoritar.</summary>
+sealed class HeartIcon : MorphIcon
+{
+    static readonly Color Red = Color.FromRgb(0xEF, 0x44, 0x44);
+    readonly Path _heart;
+    readonly SolidColorBrush _fill = new(Colors.Transparent), _stroke;
+    readonly ScaleTransform _pop = new(1, 1, 20, 22);
+    bool _on;
+
+    public HeartIcon(double size, Color color) : base(size)
+    {
+        _stroke = new SolidColorBrush(color);
+        _heart = new Path
+        {
+            Data = Geometry.Parse("M20 34s-12-7.5-12-16a7.5 7.5 0 0112-6 7.5 7.5 0 0112 6c0 8.5-12 16-12 16z"),
+            Stroke = _stroke, StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round, Fill = _fill, RenderTransform = _pop,
+        };
+        Canvas.Children.Add(_heart);
+    }
+
+    public bool On
+    {
+        get => _on;
+        set
+        {
+            if (_on == value) return;
+            _on = value;
+            var stroke = value ? Red : Ui.Text.Color;
+            _fill.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(value ? Red : Colors.Transparent, Time(200)));
+            _stroke.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(stroke, Time(200)));
+            if (!value || !Ui.Motion) return;
+            var pop = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(380) };
+            pop.KeyFrames.Add(new EasingDoubleKeyFrame(1.25, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(150)), Ease));
+            pop.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(380)), Ease));
+            _pop.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+            _pop.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+        }
+    }
+}

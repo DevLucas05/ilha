@@ -41,6 +41,15 @@ sealed class MusicModule : IIslandModule
     readonly ScrubBar _playerVolume = new(Ui.Text);
     readonly DockPanel _volumeRow;
     CoreAudio.AppAudio? _playerAudio;
+    // Favoritas (♥) num arquivo, "Artista — Título" por linha; player escolhido em vez do automático.
+    static readonly string FavoritesFile = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "favoritas.txt");
+    readonly HeartIcon _heartIcon = new(22, Ui.Text.Color);
+    readonly Button _heart;
+    readonly WrapPanel _players = new() { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+    string? _pinned;          // AUMID do player escolhido; null = automático (segue o que toca)
+    string _playerKeys = "";  // refaz os botões de player só quando a lista muda
+    string _track = "";
     GlobalSystemMediaTransportControlsSessionManager? _manager;
     Session? _session;
     bool _playing;
@@ -86,7 +95,13 @@ sealed class MusicModule : IIslandModule
         CompactView = new Grid { Children = { vinyl, wave } };
 
         // Aberta: capa + título/artista, progresso com tempos, e os botões.
-        var head = new DockPanel { Children = { _bigCover, new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist } } } };
+        _heart = Ui.Button("", 12, ToggleFavorite);
+        _heart.Content = _heartIcon;
+        _heart.Visibility = Visibility.Hidden;
+        _heart.ToolTip = "Favoritar";
+        System.Windows.Automation.AutomationProperties.SetName(_heart, "Favoritar");
+        DockPanel.SetDock(_heart, Dock.Right);
+        var head = new DockPanel { Children = { _bigCover, _heart, new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist } } } };
         // Arrastar a barra muda a posição da música (se o player deixar).
         var bar = _progress = new ScrubBar(_accent) { Margin = new Thickness(0, 8, 0, -2) };
         _progress.Committed += Seek;
@@ -117,7 +132,7 @@ sealed class MusicModule : IIslandModule
         _lyricNow.TextWrapping = _lyricNext.TextWrapping = TextWrapping.Wrap;
         _lyricNow.TextTrimming = _lyricNext.TextTrimming = TextTrimming.None;
         _lyricsView = new StackPanel { Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed, Children = { _lyricNow, _lyricNext } };
-        ExpandedView = new StackPanel { Visibility = Visibility.Collapsed, Children = { head, bar, times, buttons, _volumeRow, _lyricsView } };
+        ExpandedView = new StackPanel { Visibility = Visibility.Collapsed, Children = { head, bar, times, buttons, _volumeRow, _lyricsView, _players } };
 
         _tick.Tick += (_, _) => UpdateProgress();
         _ = StartAsync();
@@ -149,17 +164,83 @@ sealed class MusicModule : IIslandModule
         try
         {
             var sessions = _manager!.GetSessions();
+            ShowPlayers(sessions);
             bool attachedAlive = _session != null && sessions.Contains(_session);
-            if (attachedAlive && IsPlaying(_session!)) { ReadPlayback(); return; }
-            var current = _manager.GetCurrentSession()?.SourceAppUserModelId;
-            pick = sessions.FirstOrDefault(IsPlaying)
-                ?? (attachedAlive ? _session : null)
-                ?? sessions.FirstOrDefault(s => s.SourceAppUserModelId == current);
+            if (_pinned != null && sessions.FirstOrDefault(s => s.SourceAppUserModelId == _pinned) is { } chosen) pick = chosen;
+            else
+            {
+                if (attachedAlive && IsPlaying(_session!)) { ReadPlayback(); return; }
+                var current = _manager.GetCurrentSession()?.SourceAppUserModelId;
+                pick = sessions.FirstOrDefault(IsPlaying)
+                    ?? (attachedAlive ? _session : null)
+                    ?? sessions.FirstOrDefault(s => s.SourceAppUserModelId == current);
+            }
         }
         catch (Exception) { pick = null; }   // uma sessão sumiu no meio da consulta
         if (!ReferenceEquals(pick, _session)) Attach(pick);
         else ReadPlayback();
     }
+
+    // Mais de um player aberto: botões para escolher qual a ilha segue ("Automático" = o que estiver tocando).
+    void ShowPlayers(IReadOnlyList<Session> sessions)
+    {
+        var ids = sessions.Select(s => s.SourceAppUserModelId).Distinct().ToList();
+        if (_pinned != null && !ids.Contains(_pinned)) _pinned = null;   // o escolhido fechou: volta ao automático
+        string keys = string.Join("|", ids) + "#" + _pinned;
+        if (keys == _playerKeys) return;
+        _playerKeys = keys;
+        _players.Children.Clear();
+        _players.Visibility = ids.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (ids.Count < 2) return;
+        _players.Children.Add(PlayerChip("Automático", null));
+        foreach (var id in ids) _players.Children.Add(PlayerChip(AppName(id), id));
+    }
+
+    Button PlayerChip(string text, string? id)
+    {
+        var b = Ui.Button(text, 11, () => { _pinned = id; Pick(); }, text: true);
+        b.Margin = new Thickness(0, 0, 6, 4);
+        if (id == _pinned) { b.Background = Ui.Text; b.Foreground = Brushes.Black; }
+        return b;
+    }
+
+    // Nome do app pelo AUMID: o do Windows (Spotify, Firefox…) ou, sem cadastro, o pedaço legível do próprio id.
+    static string AppName(string aumid)
+    {
+        try
+        {
+            if (Windows.ApplicationModel.AppInfo.GetFromAppUserModelId(aumid).DisplayInfo.DisplayName is { Length: > 0 } name) return name;
+        }
+        catch (Exception) { /* AUMID sem app cadastrado */ }
+        // Firefox (e o resto da Mozilla) usa um hash da pasta de instalação, anotado em TaskBarIDs.
+        foreach (var root in new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser })
+        {
+            using var mozilla = root.OpenSubKey(@"SOFTWARE\Mozilla");
+            foreach (var product in mozilla?.GetSubKeyNames() ?? [])
+            {
+                using var ids = mozilla!.OpenSubKey(product + @"\TaskBarIDs");
+                if (ids != null && ids.GetValueNames().Any(n => ids.GetValue(n) as string == aumid)) return product;
+            }
+        }
+        var tail = aumid.Contains('!') ? aumid[(aumid.LastIndexOf('!') + 1)..] : aumid;
+        return System.IO.Path.GetFileNameWithoutExtension(tail);
+    }
+
+    void ToggleFavorite()
+    {
+        if (_track.Length == 0) return;
+        try
+        {
+            var all = Favorites();
+            if (!all.Remove(_track)) all.Insert(0, _track);
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FavoritesFile)!);
+            File.WriteAllLines(FavoritesFile, all);
+            _heartIcon.On = all.Contains(_track);
+        }
+        catch (IOException) { /* arquivo aberto em outro programa: o coração não muda */ }
+    }
+
+    static List<string> Favorites() => File.Exists(FavoritesFile) ? File.ReadAllLines(FavoritesFile).ToList() : [];
 
     void Attach(Session? s)
     {
@@ -421,6 +502,9 @@ sealed class MusicModule : IIslandModule
         _title.Text = title.Length > 0 ? title : "Nada tocando";
         _ = LoadLyricsAsync(title, artist, _end - _start);
         _artist.Text = artist;
+        _track = title.Length == 0 ? "" : artist.Length > 0 ? $"{artist} — {title}" : title;
+        _heart.Visibility = _track.Length > 0 ? Visibility.Visible : Visibility.Hidden;
+        try { _heartIcon.On = _track.Length > 0 && Favorites().Contains(_track); } catch (IOException) { }
         Brush coverBrush = cover == null ? Ui.Track : new ImageBrush(cover) { Stretch = Stretch.UniformToFill };
         _smallCover.Background = _bigCover.Background = coverBrush;
         var accent = cover == null ? NoAccent : Accent(cover);
