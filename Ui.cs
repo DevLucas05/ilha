@@ -7,7 +7,12 @@ namespace Ilha;
 /// <summary>Peças de interface repetidas entre os módulos.</summary>
 static class Ui
 {
-    public static readonly Brush Text = Gray(0xF5), Dim = Gray(0x9A), Track = Gray(0x2E);
+    public static readonly Brush Text = Gray(0xF5), Dim = Gray(0xB4);
+
+    /// <summary>Fundo de botões, trilhos de barra e capa vazia: branco translúcido, que aparece sobre o vidro claro ou escuro.</summary>
+    public static readonly Brush Track = Frozen(new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)));
+
+    static Brush Frozen(SolidColorBrush b) { b.Freeze(); return b; }
     public static readonly FontFamily TextFont = new("Segoe UI Variable Text, Segoe UI");
 
     public static Brush Gray(byte v)
