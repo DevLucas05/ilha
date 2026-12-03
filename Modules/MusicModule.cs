@@ -18,7 +18,6 @@ namespace Ilha;
 sealed class MusicModule : IIslandModule
 {
     const string PlayGlyph = "", PauseGlyph = "", PrevGlyph = "", NextGlyph = "";
-    static readonly double[] BarSeconds = [0.45, 0.62, 0.38, 0.54];
 
     readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -261,20 +260,40 @@ sealed class MusicModule : IIslandModule
         _remaining.Text = "-" + Ui.Clock(length - at);
     }
 
+    // Ondinha ao som (Atoll): enquanto toca, as barras seguem o pico real da saída de áudio a 30 fps
+    // (cada quadro redesenha a janela transparente inteira, então não mais que isso).
+    readonly DispatcherTimer _waveTick = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    CoreAudio.IAudioMeterInformation? _meter;
+    readonly double[] _barLevels = new double[4];
+    static readonly double[] BarWeights = [0.75, 1.0, 0.85, 0.6];
+
     void AnimateWave(bool on)
     {
+        if (on && SystemParameters.ClientAreaAnimation)
+        {
+            if (_waveTick.IsEnabled) return;
+            try { _meter ??= CoreAudio.DefaultMeter(); }
+            catch (Exception) { _meter = null; }
+            _waveTick.Tick -= WaveFrame;
+            _waveTick.Tick += WaveFrame;
+            _waveTick.Start();
+            return;
+        }
+        _waveTick.Stop();
+        foreach (var bar in _bars) bar.ScaleY = on ? 0.6 : 0.3;
+    }
+
+    void WaveFrame(object? sender, EventArgs e)
+    {
+        float peak = 0;
+        try { _meter?.GetPeakValue(out peak); }
+        catch (Exception) { _meter = null; }   // saída trocou: pega a nova no próximo play
         for (int i = 0; i < _bars.Length; i++)
         {
-            var anim = on && SystemParameters.ClientAreaAnimation
-                ? new DoubleAnimation(0.25, 1, TimeSpan.FromSeconds(BarSeconds[i]))
-                {
-                    AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase(),
-                }
-                : null;
-            // 30 fps bastam: cada quadro redesenha a janela transparente inteira.
-            if (anim != null) Timeline.SetDesiredFrameRate(anim, 30);
-            _bars[i].BeginAnimation(ScaleTransform.ScaleYProperty, anim);
-            _bars[i].ScaleY = on ? 0.6 : 0.3;
+            // Cada barra com um peso e um tremor próprios; sobe rápido e desce devagar, como um medidor.
+            double target = 0.25 + 0.75 * Math.Min(1, peak * BarWeights[i] * (0.8 + 0.4 * Random.Shared.NextDouble()) * 1.6);
+            _barLevels[i] = target > _barLevels[i] ? target : _barLevels[i] * 0.85 + target * 0.15;
+            _bars[i].ScaleY = _barLevels[i];
         }
     }
 

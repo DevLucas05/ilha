@@ -142,6 +142,23 @@ static class CoreAudio
     [StructLayout(LayoutKind.Sequential)]
     public struct PropertyKey { public Guid FormatId; public int PropertyId; }
 
+    // ---- pico de áudio da saída padrão (endpointvolume.h): a ondinha da música segue o som de verdade
+
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioMeterInformation
+    {
+        [PreserveSig] int GetPeakValue(out float peak);
+    }
+
+    /// <summary>Medidor de pico da saída padrão; null sem saída de áudio.</summary>
+    public static IAudioMeterInformation? DefaultMeter()
+    {
+        var devices = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        if (devices.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return null;
+        var iid = typeof(IAudioMeterInformation).GUID;
+        return device.Activate(ref iid, 1, IntPtr.Zero, out var meter) == 0 ? (IAudioMeterInformation)meter : null;
+    }
+
     // ---- sessões de áudio por programa (audiopolicy.h): mixer por app e volume do player
 
     [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
