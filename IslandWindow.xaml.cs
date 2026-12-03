@@ -51,7 +51,9 @@ public partial class IslandWindow : Window
         foreach (var page in _pages)
         {
             // Ícone (o nome aparece ao passar o mouse): em texto, mais de cinco abas não cabem na ilha.
-            var tab = Ui.Button(modules.First(m => m.Page == page).PageGlyph, 14, () => ShowPage(page));
+            var first = modules.First(m => m.Page == page);
+            var tab = Ui.Button(first.PageGlyph, 14, () => ShowPage(page));
+            if (first.PageIcon is { } icon) tab.Content = icon;   // ícone desenhado (ex.: a faísca do Claude)
             tab.Tag = page;
             tab.ToolTip = page;
             tab.Margin = new Thickness(3, 0, 3, 0);

@@ -25,4 +25,7 @@ public interface IIslandModule
 
     /// <summary>Ícone da aba (glifo do Segoe Fluent Icons); vale o do primeiro módulo de cada aba.</summary>
     string PageGlyph => "";
+
+    /// <summary>Ícone desenhado da aba (quando a fonte de ícones não tem); se houver, substitui o PageGlyph.</summary>
+    FrameworkElement? PageIcon => null;
 }

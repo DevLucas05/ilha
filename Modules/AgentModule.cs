@@ -62,8 +62,33 @@ sealed class AgentModule : IIslandModule
     public FrameworkElement ExpandedView { get; }
     public int Priority => _busy ? 30 : _justDone ? 55 : 0;
     public string Page => "Claude";
-    public string PageGlyph => "";
+    public FrameworkElement? PageIcon => ClaudeSpark();
     public event Action? Changed;
+
+    // A "faísca" do Claude desenhada em vetor (aproximação): 12 raios de pontas redondas, na cor do Claude.
+    static FrameworkElement ClaudeSpark()
+    {
+        double[] angles = [0, 28, 62, 90, 118, 152, 180, 208, 242, 270, 298, 332];
+        double[] lengths = [6.2, 5.0, 5.6, 6.2, 4.8, 5.6, 6.2, 5.0, 5.6, 6.2, 4.8, 5.6];
+        var rays = new StreamGeometry();
+        using (var g = rays.Open())
+        {
+            for (int i = 0; i < angles.Length; i++)
+            {
+                double a = angles[i] * Math.PI / 180;
+                g.BeginFigure(new Point(7, 7), false, false);
+                g.LineTo(new Point(7 + lengths[i] * Math.Sin(a), 7 - lengths[i] * Math.Cos(a)), true, false);
+            }
+        }
+        rays.Freeze();
+        return new System.Windows.Shapes.Path
+        {
+            Data = rays, Width = 14, Height = 14, Stroke = ClaudeOrange, StrokeThickness = 1.7,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+        };
+    }
+
+    static readonly Brush ClaudeOrange = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x57)));
 
     static AgentModule()
     {
