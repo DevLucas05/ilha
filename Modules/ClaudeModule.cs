@@ -65,8 +65,11 @@ sealed class ClaudeModule : IIslandModule
         _ => null,
     };
 
-    /// <summary><c>Ilha.exe --claude-hook</c>: lê o JSON do evento no stdin. Nunca falha nem escreve no stdout.</summary>
-    public static void HandleHook(TextReader stdin)
+    /// <summary>
+    /// <c>Ilha.exe --claude-hook</c>: lê o JSON do evento no stdin e grava o estado da sessão. Só no PermissionRequest
+    /// (hook síncrono) escreve no stdout: a decisão de Permitir/Negar dada na ilha, se houver.
+    /// </summary>
+    public static void HandleHook(TextReader stdin, TextWriter stdout)
     {
         try
         {
@@ -77,13 +80,17 @@ sealed class ClaudeModule : IIslandModule
             if (!Guid.TryParse(id, out _)) return;
             string file = System.IO.Path.Combine(Dir, id + ".txt");
             string? current = File.Exists(file) ? File.ReadAllLines(file).FirstOrDefault() : null;
-            var next = Next(Str(root, "hook_event_name"), Str(root, "notification_type"), current);
-            if (next == null) return;
+            string hookEvent = Str(root, "hook_event_name");
+            var next = Next(hookEvent, Str(root, "notification_type"), current);
             if (next == "") { File.Delete(file); return; }
-            Directory.CreateDirectory(Dir);
-            File.WriteAllText(file, next + "\n" + Str(root, "cwd"));
+            if (next != null)
+            {
+                Directory.CreateDirectory(Dir);
+                File.WriteAllText(file, next + "\n" + Str(root, "cwd"));
+            }
+            if (hookEvent == "PermissionRequest") ClaudePermissionModule.AnswerFromIsland(root, stdout);
         }
-        catch (Exception) { /* hook de status: nunca atrapalha o Claude Code */ }
+        catch (Exception) { /* hook: nunca atrapalha o Claude Code; sem decisão, ele pergunta no terminal */ }
     }
 
     static string Str(JsonElement root, string name) =>

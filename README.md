@@ -41,11 +41,16 @@ A ilha mostra cada sessão do Claude Code (trabalhando, precisa de você, termin
 dele. O próprio exe instalado é o hook: `Ilha.exe --claude-hook` lê o evento no stdin e grava o estado
 em `%LOCALAPPDATA%\Ilha\claude`. Os hooks são `async`: não atrasam nem alteram o Claude Code.
 
+A exceção é o `PermissionRequest`, síncrono, para os botões Permitir / Negar / No terminal da ilha. O hook
+manda o pedido por um named pipe só deste usuário e espera o clique. Nada é permitido sem clique: com a ilha
+fechada ou escondida, com "No terminal" ou depois de 60 s sem resposta, o hook não decide e o Claude Code
+pergunta no terminal como sempre.
+
 Junte isto ao `"hooks"` de `~/.claude/settings.json` (troque `<usuário>`; mantenha os hooks que já existem):
 
 ```json
 "UserPromptSubmit":  [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
-"PermissionRequest": [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
+"PermissionRequest": [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "timeout": 120 }] }],
 "PostToolUse":       [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
 "Notification":      [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
 "Stop":              [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],

@@ -14,12 +14,13 @@ public partial class App : Application
     {
         base.OnStartup(e);
         // Hook do Claude Code: processo curto, sem janela, antes da trava de instância única.
-        // ponytail: ~200 ms por evento porque o WPF já subiu; Main próprio que pula o WPF se pesar (hooks são async)
-        // O Claude Code fala UTF-8; Console.In usaria a página OEM do console e os acentos virariam lixo.
+        // ponytail: ~200 ms por evento porque o WPF já subiu; Main próprio que pula o WPF se pesar (só o PermissionRequest é síncrono)
+        // O Claude Code fala UTF-8; Console.In/Out usariam a página OEM do console e os acentos virariam lixo.
         if (e.Args is ["--claude-hook"])
         {
             using var stdin = new System.IO.StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false));
-            ClaudeModule.HandleHook(stdin);
+            using var stdout = new System.IO.StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false));
+            ClaudeModule.HandleHook(stdin, stdout);
             Shutdown();
             return;
         }
@@ -52,7 +53,7 @@ public partial class App : Application
     // A ordem define a ordem das abas e, dentro de cada aba, a ordem das views.
     static IIslandModule[] Modules() =>
     [
-        new MusicModule(), new ClaudeModule(), new TimerModule(), new DownloadsModule(), new MicCameraModule(), new BluetoothModule(),
+        new ClaudePermissionModule(), new MusicModule(), new ClaudeModule(), new TimerModule(), new DownloadsModule(), new MicCameraModule(), new BluetoothModule(),
         new SystemModule(), new VolumeModule(), new KeyboardModule(), new AgentModule(), new ControlsModule(), new MixerModule(), new ClipboardModule(), new WeatherModule(), new NotesModule(), new ClockModule(),
     ];
 
