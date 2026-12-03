@@ -65,6 +65,7 @@ public partial class App : Application
         menu.Items.Add("Centralizar no topo", null, (_, _) => island.CenterOnTop());
         menu.Items.Add(locked);
         menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Configurações…", null, (_, _) => SettingsWindow.ShowOrFocus());
         menu.Items.Add(startup);
         menu.Items.Add("Sair", null, (_, _) => Shutdown());
         return menu;

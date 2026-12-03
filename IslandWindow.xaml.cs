@@ -16,6 +16,8 @@ public partial class IslandWindow : Window
     // pela janela (480, com todos os módulos mostrando algo), que tem folga para a mola passar do ponto.
     const double CompactW = 200, CompactH = 32, CompactR = 14;
     const double OpenW = 400, OpenR = 32;
+    // Tamanho da janela sem a escala das Configurações: as contas internas são nesta medida.
+    const double BaseWidth = 440, BaseHeight = 480;
     double _openH = 140;
     readonly IReadOnlyList<IIslandModule> _modules;
 
@@ -58,6 +60,8 @@ public partial class IslandWindow : Window
         ShowPage(_pages[0]);
         OnModuleChanged();
         RestorePosition();
+        ApplySettings();
+        Settings.Changed += ApplySettings;
         _openDelay.Tick += (_, _) => { _openDelay.Stop(); SetOpen(true); };
         _closeDelay.Tick += (_, _) => { _closeDelay.Stop(); if (!CursorOnIsland()) SetOpen(false); };
         _lockWatch.Tick += (_, _) =>
@@ -72,7 +76,10 @@ public partial class IslandWindow : Window
         // Some com jogo, vídeo ou apresentação em tela cheia e volta quando eles saem.
         _fullscreenWatch.Tick += (_, _) =>
         {
-            bool hide = _userHidden || Native.FullscreenInFront();
+            string front = Settings.ForegroundProcess();
+            bool hide = _userHidden || Native.FullscreenInFront() ||
+                Settings.HideIn.Contains(front, StringComparer.OrdinalIgnoreCase);
+            FollowFrontApp(front);
             if (hide == !IsVisible) return;
             if (hide) { Unlock(restoreFocus: false); Hide(); }
             else Show();
@@ -147,7 +154,7 @@ public partial class IslandWindow : Window
         OpenContent.Measure(new Size(OpenW - OpenContent.Margin.Left - OpenContent.Margin.Right, double.PositiveInfinity));
         _openH = Math.Max(CompactH + 24, OpenContent.Margin.Top + OpenContent.DesiredSize.Height + 6);
         // Nunca maior que a janela (menos a folga da mola): o que passar disso é cortado dentro da ilha.
-        _openH = Math.Min(_openH, Height - 24);
+        _openH = Math.Min(_openH, BaseHeight - 24);
         ApplyOpenness();
     }
 
@@ -198,11 +205,45 @@ public partial class IslandWindow : Window
         return key?.GetValue("PositionLocked") is 1;
     }
 
+    // Com "posição por programa" ligado e um programa na frente, o lugar fica só para ele (Positions\<processo>);
+    // senão é o lugar padrão. Área de trabalho, barra de tarefas (explorer) e a própria ilha contam como nenhum.
     void SavePosition()
     {
-        using var key = Registry.CurrentUser.CreateSubKey(SettingsKey);
+        string app = PositionOwner(Settings.ForegroundProcess());
+        using var key = Registry.CurrentUser.CreateSubKey(app.Length > 0 ? $@"{SettingsKey}\Positions\{app}" : SettingsKey);
         key.SetValue("Left", (int)Math.Round(Left));
         key.SetValue("Top", (int)Math.Round(Top));
+    }
+
+    static string PositionOwner(string front) =>
+        Settings.PerAppPosition && front.Length > 0 && !front.Equals("explorer", StringComparison.OrdinalIgnoreCase)
+            && !front.Equals("Ilha", StringComparison.OrdinalIgnoreCase) ? front : "";
+
+    string _frontApp = "";
+
+    // Trocou o programa da frente: vai para o lugar dele, ou volta ao padrão.
+    void FollowFrontApp(string front)
+    {
+        string owner = PositionOwner(front);
+        if (owner == _frontApp || _pressed || CompositionTarget_Inertia) return;
+        _frontApp = owner;
+        using var key = Registry.CurrentUser.OpenSubKey(owner.Length > 0 ? $@"{SettingsKey}\Positions\{owner}" : SettingsKey)
+            ?? Registry.CurrentUser.OpenSubKey(SettingsKey);
+        if (key?.GetValue("Left") is int left && key.GetValue("Top") is int top && OnScreen(left + Width / 2, top))
+            (Left, Top) = (left, top);
+    }
+
+    bool CompositionTarget_Inertia => _velocity.Length > 0.02;
+
+    // Configurações: atrasos do hover e tamanho (escala o conteúdo e a janela juntos, mantendo o centro).
+    void ApplySettings()
+    {
+        _openDelay.Interval = TimeSpan.FromMilliseconds(Math.Max(1, Settings.OpenDelayMs));
+        _closeDelay.Interval = TimeSpan.FromMilliseconds(Settings.CloseDelayMs);
+        double s = Settings.ScalePercent / 100.0, center = Left + Width / 2;
+        ((FrameworkElement)Content).LayoutTransform = s == 1 ? Transform.Identity : new ScaleTransform(s, s);
+        (Width, Height) = (BaseWidth * s, BaseHeight * s);
+        Left = center - Width / 2;
     }
 
     // Cursor da tela inteira (GetCursorPos) em DIPs: a posição do evento é relativa à janela, que se move junto.
@@ -473,8 +514,9 @@ public partial class IslandWindow : Window
         double dt = Math.Min(50, now - _lastFrame);
         _lastFrame = now;
         _velocity *= Math.Exp(-dt / 110);   // perde ~63% da velocidade a cada 110 ms
-        double minLeft = SystemParameters.VirtualScreenLeft - (Width - Island.ActualWidth) / 2;
-        double maxLeft = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - (Width + Island.ActualWidth) / 2;
+        double islandW = Island.ActualWidth * Settings.ScalePercent / 100.0;
+        double minLeft = SystemParameters.VirtualScreenLeft - (Width - islandW) / 2;
+        double maxLeft = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - (Width + islandW) / 2;
         double minTop = ScreenTopDip(), maxTop = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Island.ActualHeight;
         double left = Left + _velocity.X * dt, top = Top + _velocity.Y * dt;
         // Bateu na borda da tela: para naquele eixo.
@@ -517,7 +559,7 @@ public partial class IslandWindow : Window
         Island.Height = Lerp(CompactH, _openH, p);
         double r = Lerp(CompactR, OpenR, p);
         Island.CornerRadius = new CornerRadius(0, 0, r, r);
-        Glass.Clip = NotchShape((Width - Island.Width) / 2, Island.Width, Island.Height, r);
+        Glass.Clip = NotchShape((BaseWidth - Island.Width) / 2, Island.Width, Island.Height, r);
         CompactContent.Opacity = CompactDots.Opacity = Math.Clamp(1 - p * 2, 0, 1);
         OpenContent.Opacity = Math.Clamp(p * 2 - 1, 0, 1);
         // Fechada, o conteúdo aberto (progresso, timer, CPU) não é desenhado: cada quadro redesenha a
@@ -541,7 +583,7 @@ public partial class IslandWindow : Window
             {
                 settle.Stop();
                 var root = (FrameworkElement)Content;
-                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Width, (int)Height, 96, 96, PixelFormats.Pbgra32);   // com a escala das Configurações
                 bitmap.Render(root);
                 var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
                 png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
@@ -571,8 +613,10 @@ public partial class IslandWindow : Window
 
         // Película adaptativa, como o vidro do iPhone: fundo claro atrás da ilha pede película mais escura
         // para o texto claro continuar legível (42% sobre preto, 87% sobre branco), com transição suave.
-        double s = VisualTreeHelper.GetDpi(this).DpiScaleX / ScreenBackdrop.Scale;
-        double light = _backdrop.Luminance((int)((Width - Island.ActualWidth) / 2 * s), 0, (int)(Island.ActualWidth * s), (int)(Island.ActualHeight * s));
+        var tl = Island.PointToScreen(new Point(0, 0));
+        var br = Island.PointToScreen(new Point(Island.ActualWidth, Island.ActualHeight));
+        const int k = ScreenBackdrop.Scale;
+        double light = _backdrop.Luminance((int)(tl.X - r.Left) / k, (int)(tl.Y - r.Top) / k, (int)(br.X - tl.X) / k, (int)(br.Y - tl.Y) / k);
         _tintAlpha += (0.42 + 0.45 * light - _tintAlpha) * 0.35;
         _tint.Color = Color.FromArgb((byte)(255 * _tintAlpha), 0, 0, 0);
     }

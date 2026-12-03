@@ -66,6 +66,7 @@ static class Native
     }
 
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
 
     /// <summary>A tecla está pressionada agora, em qualquer app (a ilha nunca tem foco).</summary>
