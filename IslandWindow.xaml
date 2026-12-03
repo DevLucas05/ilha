@@ -10,8 +10,14 @@
             MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
             MouseLeftButtonDown="Island_MouseLeftButtonDown" MouseRightButtonUp="Island_MouseRightButtonUp">
         <Grid ClipToBounds="True">
-            <Grid x:Name="CompactContent"/>
-            <Grid x:Name="OpenContent"/>
+            <TextBlock x:Name="CompactContent" Foreground="#EDEDED" FontSize="12" Margin="16,0"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <StackPanel x:Name="OpenContent" VerticalAlignment="Bottom" Margin="24,0,24,22">
+                <TextBlock x:Name="OpenTitle" Foreground="#F5F5F5" FontSize="15" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="OpenArtist" Foreground="#9A9A9A" FontSize="13" Margin="0,2,0,0"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
         </Grid>
     </Border>
 </Window>

@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Windows.Media.Control;
 
 namespace Ilha;
 
@@ -36,6 +37,48 @@ public partial class IslandWindow : Window
             if (Native.KeyDown(Native.VK_ESCAPE) || (Native.MouseDown() && !Island.IsMouseOver)) Unlock();
         };
         ApplyOpenness();
+        Loaded += async (_, _) => await WatchMediaAsync();
+    }
+
+    // ---- spike: título da música pelo controle de mídia do Windows (vira o MusicModule depois)
+
+    GlobalSystemMediaTransportControlsSessionManager? _media;
+    GlobalSystemMediaTransportControlsSession? _session;
+
+    async Task WatchMediaAsync()
+    {
+        _media = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+        _media.CurrentSessionChanged += (_, _) => Dispatcher.InvokeAsync(FollowCurrentSession);
+        FollowCurrentSession();
+    }
+
+    void FollowCurrentSession()
+    {
+        if (_session != null) _session.MediaPropertiesChanged -= OnMediaChanged;
+        _session = _media!.GetCurrentSession();
+        if (_session != null) _session.MediaPropertiesChanged += OnMediaChanged;
+        _ = ShowTitleAsync();
+    }
+
+    // Eventos do SMTC chegam fora da thread da UI.
+    void OnMediaChanged(GlobalSystemMediaTransportControlsSession s, MediaPropertiesChangedEventArgs e) =>
+        Dispatcher.InvokeAsync(ShowTitleAsync);
+
+    async Task ShowTitleAsync()
+    {
+        string title = "", artist = "";
+        try
+        {
+            if (_session != null)
+            {
+                var props = await _session.TryGetMediaPropertiesAsync();
+                (title, artist) = (props.Title, props.Artist);
+            }
+        }
+        catch (Exception) { /* o player fechou no meio da leitura: fica como "nada tocando" */ }
+        CompactContent.Text = title;
+        OpenTitle.Text = title.Length > 0 ? title : "Nada tocando";
+        OpenArtist.Text = artist;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
