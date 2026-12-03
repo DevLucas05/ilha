@@ -31,12 +31,13 @@ public partial class App : Application
         // Uma ilha só: o atalho clicado com a ilha já aberta (pelo início do Windows) não abre outra.
         _single = new Mutex(true, @"Local\Ilha", out bool first);
         if (!first) { Shutdown(); return; }
-        new IslandWindow(Modules()).Show();
+        var island = new IslandWindow(Modules());
+        island.Show();
         _tray = new Forms.NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
             Text = "Ilha",
-            ContextMenuStrip = TrayMenu(),
+            ContextMenuStrip = TrayMenu(island),
             Visible = true,
         };
     }
@@ -48,11 +49,16 @@ public partial class App : Application
         new SystemModule(), new VolumeModule(), new AgentModule(), new ClockModule(),
     ];
 
-    Forms.ContextMenuStrip TrayMenu()
+    Forms.ContextMenuStrip TrayMenu(IslandWindow island)
     {
         var startup = new Forms.ToolStripMenuItem("Iniciar com o Windows") { Checked = StartsWithWindows, CheckOnClick = true };
         startup.CheckedChanged += (_, _) => StartsWithWindows = startup.Checked;
+        var locked = new Forms.ToolStripMenuItem("Travar posição") { Checked = island.PositionLocked, CheckOnClick = true };
+        locked.CheckedChanged += (_, _) => island.PositionLocked = locked.Checked;
         var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Centralizar no topo", null, (_, _) => island.CenterOnTop());
+        menu.Items.Add(locked);
+        menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(startup);
         menu.Items.Add("Sair", null, (_, _) => Shutdown());
         return menu;

@@ -136,6 +136,33 @@ public partial class IslandWindow : Window
         x >= SystemParameters.VirtualScreenLeft && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth &&
         y >= SystemParameters.VirtualScreenTop && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight;
 
+    /// <summary>Volta ao centro do topo do monitor principal (menu da bandeja).</summary>
+    public void CenterOnTop()
+    {
+        (Left, Top) = ((SystemParameters.PrimaryScreenWidth - Width) / 2, 0);
+        SavePosition();
+    }
+
+    bool _positionLocked = ReadPositionLocked();
+
+    /// <summary>Travada, a ilha não arrasta; o clique continua abrindo (menu da bandeja).</summary>
+    public bool PositionLocked
+    {
+        get => _positionLocked;
+        set
+        {
+            _positionLocked = value;
+            using var key = Registry.CurrentUser.CreateSubKey(SettingsKey);
+            key.SetValue("PositionLocked", value ? 1 : 0);
+        }
+    }
+
+    static bool ReadPositionLocked()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(SettingsKey);
+        return key?.GetValue("PositionLocked") is 1;
+    }
+
     void SavePosition()
     {
         using var key = Registry.CurrentUser.CreateSubKey(SettingsKey);
@@ -204,7 +231,7 @@ public partial class IslandWindow : Window
 
     void Island_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!_pressed) return;
+        if (!_pressed || _positionLocked) return;
         var d = CursorDip() - _pressCursor;
         if (!_dragging && Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
         _dragging = true;
