@@ -45,7 +45,7 @@ public partial class App : Application
     // A ordem define a ordem das abas e, dentro de cada aba, a ordem das views.
     static IIslandModule[] Modules() =>
     [
-        new MusicModule(), new ClaudeModule(), new TimerModule(), new MicCameraModule(), new BluetoothModule(),
+        new MusicModule(), new ClaudeModule(), new TimerModule(), new DownloadsModule(), new MicCameraModule(), new BluetoothModule(),
         new SystemModule(), new VolumeModule(), new KeyboardModule(), new AgentModule(), new ControlsModule(), new MixerModule(), new ClipboardModule(), new WeatherModule(), new NotesModule(), new ClockModule(),
     ];
 
