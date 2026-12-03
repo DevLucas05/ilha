@@ -28,6 +28,31 @@ public partial class IslandWindow : Window
 
     double Openness => (double)GetValue(OpennessProperty);
 
+    // Flick para cima perto do topo: a ilha vira uma alça fina (0 = normal, 1 = alça); clicar nela ou Ctrl+Alt+O traz de volta.
+    static readonly DependencyProperty TuckProperty = DependencyProperty.Register(
+        nameof(Tuck), typeof(double), typeof(IslandWindow),
+        new PropertyMetadata(0.0, (d, _) => ((IslandWindow)d).ApplyOpenness()));
+
+    double Tuck => (double)GetValue(TuckProperty);
+    const double HandleW = 70, HandleH = 6;
+    static readonly Brush HandleAlert = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
+    readonly Border _handleBar = new() { Background = Ui.Dim, Opacity = 0, IsHitTestVisible = false };
+
+    /// <summary>Virou alça: para quem pergunta se dá para mostrar algo (pedido de permissão do Claude), conta como escondida.</summary>
+    public bool Tucked { get; private set; }
+
+    void SetTucked(bool tucked)
+    {
+        if (Tucked == tucked) return;
+        Tucked = tucked;
+        if (tucked) { Unlock(restoreFocus: false); _openDelay.Stop(); }
+        UpdateStatus();
+        BeginAnimation(TuckProperty, Ui.Motion
+            ? new DoubleAnimation(tucked ? 1 : 0, TimeSpan.FromMilliseconds(320)) { EasingFunction = new BackEase { Amplitude = 0.25, EasingMode = EasingMode.EaseOut } }
+            : null);
+        if (!Ui.Motion) SetValue(TuckProperty, tucked ? 1.0 : 0.0);
+    }
+
     readonly DispatcherTimer _openDelay = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly DispatcherTimer _closeDelay = new() { Interval = TimeSpan.FromMilliseconds(400) };
     // ponytail: Esc e clique fora por polling enquanto travada; hook WH_*_LL se 16 ms perder cliques rápidos
@@ -64,6 +89,9 @@ public partial class IslandWindow : Window
         }
         ShowPage(_pages[0]);
         _deferred.Tick += (_, _) => { _deferred.Stop(); OnModuleChanged(); };
+        ((Grid)Island.Child).Children.Insert(0, _handleBar);   // a alça, por baixo do conteúdo
+        UpdateStatus();
+        HandleAlert.Freeze();
         OnModuleChanged();
         RestorePosition();
         ApplySettings();
@@ -109,6 +137,8 @@ public partial class IslandWindow : Window
         // Alerta (prioridade ≥ 90: volume, Caps Lock, fim do timer) passa por cima da escolha da roda.
         var shown = _chosen != null && _active.Contains(_chosen) && (top?.Priority ?? 0) < 90 ? _chosen : top;
         if (shown != _chosen) _chosen = null;
+        // Alça: fica laranja quando há algo urgente (Claude esperando, fim do timer).
+        _handleBar.Background = (_active.FirstOrDefault()?.Priority ?? 0) >= 85 ? HandleAlert : Ui.Dim;
         // Digitando: a compacta não troca de assunto (só alerta ≥ 90 passa, como o pedido de permissão do Claude);
         // a troca espera o teclado parar.
         if (shown != _shown && _shown is { Priority: > 0 } && (shown?.Priority ?? 0) < 90 && Typing())
@@ -148,7 +178,7 @@ public partial class IslandWindow : Window
 
     void Island_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_open || _active.Count < 2) return;   // aberta, a roda rola o conteúdo
+        if (_open || _active.Count < 2 || Tucked) return;   // aberta, a roda rola o conteúdo
         int i = _active.FindIndex(m => m.CompactView == CompactContent.Content);
         i = (Math.Max(i, 0) + (e.Delta < 0 ? 1 : -1) + _active.Count) % _active.Count;
         _chosen = _active[i];
@@ -325,7 +355,7 @@ public partial class IslandWindow : Window
     void Island_MouseEnter(object sender, MouseEventArgs e)
     {
         _closeDelay.Stop();
-        if (!_open) _openDelay.Start();
+        if (!_open && !Tucked) _openDelay.Start();   // alça: só o clique traz de volta (o topo da tela é passagem do mouse)
     }
 
     void Island_MouseLeave(object sender, MouseEventArgs e)
@@ -346,7 +376,7 @@ public partial class IslandWindow : Window
 
     void Island_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!_pressed || _positionLocked) return;
+        if (!_pressed || _positionLocked || Tucked) return;
         var d = CursorDip() - _pressCursor;
         if (!_dragging && Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
         _dragging = true;
@@ -362,7 +392,8 @@ public partial class IslandWindow : Window
     {
         bool click = _pressed && !_dragging;
         Island.ReleaseMouseCapture();
-        if (click) ToggleLockedOpen();
+        if (click && Tucked) SetTucked(false);
+        else if (click) ToggleLockedOpen();
     }
 
     void ToggleLockedOpen()
@@ -382,7 +413,8 @@ public partial class IslandWindow : Window
         if (msg != Native.WM_HOTKEY || wParam != HotKeyOpen) return IntPtr.Zero;
         handled = true;
         if (_userHidden) { UserHidden = false; HiddenChanged?.Invoke(); }   // escondida: o atalho traz de volta
-        if (IsVisible) ToggleLockedOpen();
+        if (Tucked) SetTucked(false);
+        else if (IsVisible) ToggleLockedOpen();
         return IntPtr.Zero;
     }
 
@@ -452,7 +484,12 @@ public partial class IslandWindow : Window
         if (_dragging)
         {
             var v = DragVelocity();
-            if (v.Length > 0.4 && Ui.Motion) StartInertia(v);
+            // Jogou para cima: vira alça em vez de deslizar. Encostada no topo, o cursor só sobe uns 15 px até a borda,
+            // então soltar batendo na borda ainda subindo também vale.
+            bool flungUp = v.Y < -1.0 && -v.Y > Math.Abs(v.X);
+            bool hitTop = CursorDip().Y <= ScreenTopDip() + 2 && v.Y < -0.2;
+            if (flungUp || hitTop) { EndDrag(); Top = ScreenTopDip(); SetTucked(true); }
+            else if (v.Length > 0.4 && Ui.Motion) StartInertia(v);
             else EndDrag();
         }
         _pressed = _dragging = false;
@@ -482,7 +519,7 @@ public partial class IslandWindow : Window
         if (_cursorTrail.Count > 0 && _cursorTrail.Last().At != p) _cursorMovedAt = Environment.TickCount64;
         _cursorTrail.Enqueue((now, p));
         while (_cursorTrail.Count > 1 && now - _cursorTrail.Peek().Ms > 120) _cursorTrail.Dequeue();
-        if (_open || _locked || _pressed || !IsVisible) { if (_yielding) StopYield(); return; }
+        if (_open || _locked || _pressed || !IsVisible || Tucked) { if (_yielding) StopYield(); return; }
         var (t0, p0) = _cursorTrail.Peek();
         double speed = now > t0 ? (p - p0).Length / (now - t0) : 0;   // DIP por ms
         bool on = CursorOnIsland();
@@ -578,6 +615,7 @@ public partial class IslandWindow : Window
     {
         if (_open == open) return;
         _open = open;
+        UpdateStatus();
         // Ilha inteligente: abre na aba do que a compacta mostra (timer rodando abre o Timer), com o ativo em cima.
         if (open) ShowPage(_shown is { Priority: > 1 } activity ? activity.Page : _page);
         if (open) FitOpenHeight();
@@ -593,13 +631,14 @@ public partial class IslandWindow : Window
 
     void ApplyOpenness()
     {
-        double p = Openness;
-        Island.Width = Lerp(CompactW, OpenW, p);
-        Island.Height = Lerp(CompactH, _openH, p);
-        double r = Lerp(CompactR, OpenR, p);
+        double p = Openness, t = Tuck;
+        Island.Width = Lerp(Lerp(CompactW, OpenW, p), HandleW, t);
+        Island.Height = Lerp(Lerp(CompactH, _openH, p), HandleH, t);
+        double r = Lerp(Lerp(CompactR, OpenR, p), HandleH / 2, t);
         Island.CornerRadius = new CornerRadius(0, 0, r, r);
         Glass.Clip = NotchShape((BaseWidth - Island.Width) / 2, Island.Width, Island.Height, r);
-        CompactContent.Opacity = CompactDots.Opacity = Math.Clamp(1 - p * 2, 0, 1);
+        CompactContent.Opacity = CompactDots.Opacity = Math.Clamp(1 - p * 2, 0, 1) * Math.Clamp(1 - t * 2, 0, 1);
+        _handleBar.Opacity = Math.Clamp(t, 0, 1);
         OpenContent.Opacity = Math.Clamp(p * 2 - 1, 0, 1);
         // Fechada, o conteúdo aberto (progresso, timer, CPU) não é desenhado: cada quadro redesenha a
         // janela transparente inteira. Hidden ainda é medido, então FitOpenHeight continua certo.
@@ -607,6 +646,9 @@ public partial class IslandWindow : Window
     }
 
     static double Lerp(double a, double b, double t) => a + (b - a) * t;
+
+    // Estado para leitor de tela (e para os testes de UI Automation): compacta, aberta ou alça.
+    void UpdateStatus() => System.Windows.Automation.AutomationProperties.SetItemStatus(this, Tucked ? "alça" : _open ? "aberta" : "compacta");
 
 #if DEBUG
     /// <summary>Teste visual (--render): espera os módulos carregarem, desenha a janela num PNG e fecha o app.</summary>

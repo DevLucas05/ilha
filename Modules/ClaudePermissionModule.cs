@@ -147,8 +147,8 @@ sealed class ClaudePermissionModule : IIslandModule
 
     Task<string> Enqueue(string project, string tool, string detail)
     {
-        // Ilha escondida (tela cheia, "Esconder a ilha"): ninguém veria o pedido; o terminal pergunta na hora.
-        if (!Application.Current.Windows.OfType<IslandWindow>().Any(w => w.IsVisible)) return Task.FromResult("ask");
+        // Ilha escondida (tela cheia, "Esconder a ilha", virou alça): ninguém veria o pedido; o terminal pergunta na hora.
+        if (!Application.Current.Windows.OfType<IslandWindow>().Any(w => w.IsVisible && !w.Tucked)) return Task.FromResult("ask");
         var request = new Request(project, tool, detail, new TaskCompletionSource<string>());
         _queue.Add(request);
         Show();
