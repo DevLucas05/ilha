@@ -1,9 +1,11 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
@@ -379,6 +381,7 @@ public partial class IslandWindow : Window
     {
         _solid.Color = Ui.Rgb(Settings.BackgroundColor);
         _solidBackground = Settings.SolidBackground;
+        ApplyPhoto();
         // Flutuante: solta do topo, borda de brilho em volta toda; entalhe: colado, sem borda em cima.
         _floating = Settings.Floating;
         _auraOn = Settings.Aura;
@@ -441,7 +444,7 @@ public partial class IslandWindow : Window
             _glassTick.Tick += (_, _) => RefreshGlass(hwnd);
             _glassTick.Start();
         }
-        else Island.Background = _solid;
+        else Island.Background = _photo ?? _solid;
     }
 
     void Island_MouseEnter(object sender, MouseEventArgs e)
@@ -960,6 +963,11 @@ public partial class IslandWindow : Window
     void RefreshGlass(IntPtr hwnd)
     {
         if (!IsVisible) return;   // escondida em tela cheia: nada para mostrar
+        if (_photo != null)
+        {
+            if (Island.Background != _photo) { Island.Background = _photo; Backdrop.Source = null; }
+            return;
+        }
         if (_lightGraphics || _solidBackground)
         {
             if (Island.Background != _solid) { Island.Background = _solid; Backdrop.Source = null; }
@@ -973,10 +981,12 @@ public partial class IslandWindow : Window
 
         // Película adaptativa, como o vidro do iPhone: fundo claro atrás da ilha pede película mais escura
         // para o texto claro continuar legível (42% sobre preto, 87% sobre branco), com transição suave.
+        // Tema claro (película clara, texto escuro): o contrário, fundo escuro atrás pede película mais forte.
         var tl = Island.PointToScreen(new Point(0, 0));
         var br = Island.PointToScreen(new Point(Island.ActualWidth, Island.ActualHeight));
         const int k = ScreenBackdrop.Scale;
         double light = _backdrop.Luminance((int)(tl.X - r.Left) / k, (int)(tl.Y - r.Top) / k, (int)(br.X - tl.X) / k, (int)(br.Y - tl.Y) / k);
+        if (Ui.IsLight(_solid.Color)) light = 1 - light;
         _tintAlpha += (0.42 + 0.45 * light - _tintAlpha) * 0.35;
         // A película tem a cor de fundo escolhida nas Configurações (preto por padrão).
         var c = _solid.Color;
@@ -986,6 +996,52 @@ public partial class IslandWindow : Window
     readonly SolidColorBrush _tint = new(Color.FromArgb(0x66, 0, 0, 0)), _solid = new(Colors.Black);
     double _tintAlpha = 0.4;
     bool _solidBackground;
+
+    // Foto de fundo (Aparência): no lugar do vidro, cortada para cobrir a ilha, com película da cor de fundo a 50%
+    // para o texto continuar legível. Lida uma vez por arquivo (miniatura de 800 px); a película refaz a cada mudança.
+    Brush? _photo;
+    BitmapSource? _photoBitmap;
+    string _photoPath = "";
+
+    void ApplyPhoto()
+    {
+        string path = Settings.BackgroundImage;
+        if (path != _photoPath) { _photoPath = path; _photoBitmap = LoadPhoto(path); }
+        _photo = _photoBitmap == null ? null : PhotoBrush(_photoBitmap, _solid.Color);
+        if (!_glassTick.IsEnabled) Island.Background = _photo ?? _solid;   // sem vidro (transparência do Windows desligada)
+    }
+
+    static BitmapSource? LoadPhoto(string path)
+    {
+        if (path.Length == 0 || !File.Exists(path)) return null;
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.UriSource = new Uri(path);
+            image.DecodePixelWidth = 800;
+            image.CacheOption = BitmapCacheOption.OnLoad;   // solta o arquivo
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException or FileFormatException or ArgumentException)
+        {
+            return null;   // arquivo apagado ou formato que o Windows não abre: volta ao vidro
+        }
+    }
+
+    static Brush PhotoBrush(BitmapSource photo, Color tint)
+    {
+        var rect = new Rect(0, 0, photo.Width, photo.Height);
+        var film = new SolidColorBrush(Color.FromArgb(0x80, tint.R, tint.G, tint.B));
+        var brush = new DrawingBrush(new DrawingGroup { Children = { new ImageDrawing(photo, rect), new GeometryDrawing(film, null, new RectangleGeometry(rect)) } })
+        {
+            Stretch = Stretch.UniformToFill,
+        };
+        brush.Freeze();
+        return brush;
+    }
 
     // Gráficos leves, como no Atoll: sem aceleração de vídeo ou com a economia de energia do Windows ligada,
     // a ilha para de copiar a tela e fica na cor sólida do fundo; volta ao vidro quando a condição sai.

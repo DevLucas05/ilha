@@ -52,6 +52,9 @@ static class Settings
     /// <summary>Estações animadas dentro da ilha compacta (ligadas por padrão).</summary>
     public static bool Seasons { get => Get("Seasons", 1) == 1; set => Set("Seasons", value ? 1 : 0); }
 
+    /// <summary>Foto de fundo da ilha (caminho do arquivo; "" = vidro ou sólido), com uma película da cor de fundo por cima.</summary>
+    public static string BackgroundImage { get => Get("BackgroundImage", ""); set => Set("BackgroundImage", value); }
+
     /// <summary>Física líquida: a compacta estica na direção do arraste e balança ao parar (ligada por padrão).</summary>
     public static bool Liquid { get => Get("Liquid", 1) == 1; set => Set("Liquid", value ? 1 : 0); }
 
@@ -61,7 +64,7 @@ static class Settings
     /// <summary>Hemisfério sul? Pela latitude da cidade do clima; sem cidade, sul (português do Brasil).</summary>
     public static bool Southern => Get("WeatherPlace", "").Split('|') is [var lat, ..] && double.TryParse(lat, System.Globalization.CultureInfo.InvariantCulture, out var l) ? l < 0 : true;
 
-    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating", "Aura", "Seasons", "Pet", "Liquid"];
+    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating", "Aura", "Seasons", "Pet", "Liquid", "BackgroundImage"];
 
     public static void ResetAppearance()
     {

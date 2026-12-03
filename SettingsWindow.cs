@@ -20,11 +20,15 @@ sealed class SettingsWindow : Window
 
     // Cores prontas, também usadas pela aba Aparência da ilha (AppearanceModule).
     internal static readonly (string Name, int Rgb)[] TextColors =
-        [("Branco", 0xF5F5F5), ("Gelo", 0xDCE8FF), ("Creme", 0xFFF0D6), ("Menta", 0xD6FFE9), ("Rosa", 0xFFDDE7), ("Lavanda", 0xE6DDFF)];
+        [("Branco", 0xF5F5F5), ("Gelo", 0xDCE8FF), ("Creme", 0xFFF0D6), ("Menta", 0xD6FFE9), ("Rosa", 0xFFDDE7), ("Lavanda", 0xE6DDFF), ("Grafite", 0x1C1C1E)];
     internal static readonly (string Name, int Rgb)[] AccentColors =
         [("Branco", 0xF5F5F5), ("Laranja", 0xFF9F0A), ("Amarelo", 0xFFD60A), ("Verde", 0x30D158), ("Ciano", 0x64D2FF), ("Azul", 0x0A84FF), ("Roxo", 0xBF5AF2), ("Rosa", 0xFF375F)];
     internal static readonly (string Name, int Rgb)[] BackgroundColors =
-        [("Preto", 0x000000), ("Grafite", 0x1C1C1E), ("Azul-noite", 0x0A1A33), ("Floresta", 0x0B2A1E), ("Vinho", 0x330A16), ("Ameixa", 0x24103A), ("Café", 0x2A1C10)];
+        [("Preto", 0x000000), ("Grafite", 0x1C1C1E), ("Azul-noite", 0x0A1A33), ("Floresta", 0x0B2A1E), ("Vinho", 0x330A16), ("Ameixa", 0x24103A), ("Café", 0x2A1C10), ("Névoa", 0xF2F2F7)];
+    // Galeria de temas (aba Aparência): texto, destaque e fundo que combinam; "Claro" é o tema claro.
+    internal static readonly (string Name, int Text, int Accent, int Back)[] Themes =
+        [("Escuro", 0xF5F5F5, 0xF5F5F5, 0x000000), ("Claro", 0x1C1C1E, 0x0A84FF, 0xF2F2F7), ("Meia-noite", 0xDCE8FF, 0x64D2FF, 0x0A1A33),
+         ("Floresta", 0xD6FFE9, 0x30D158, 0x0B2A1E), ("Vinho", 0xFFDDE7, 0xFF375F, 0x330A16), ("Ameixa", 0xE6DDFF, 0xBF5AF2, 0x24103A), ("Café", 0xFFF0D6, 0xFF9F0A, 0x2A1C10)];
 
     // Bolinha de cor: o Button dá teclado (Tab + Espaço) e leitor de tela; o modelo desenha a cor com um contorno fino
     // (o preto aparece sobre fundo escuro) e, separado por uma folga, o anel de escolhida (BorderBrush), visível até no branco.

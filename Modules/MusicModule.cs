@@ -200,7 +200,7 @@ sealed class MusicModule : IIslandModule
     {
         var b = Ui.Button(text, 11, () => { _pinned = id; Pick(); }, text: true);
         b.Margin = new Thickness(0, 0, 6, 4);
-        if (id == _pinned) { b.Background = Ui.Text; b.Foreground = Brushes.Black; }
+        if (id == _pinned) { b.Background = Ui.Text; b.Foreground = Ui.Back; }
         return b;
     }
 

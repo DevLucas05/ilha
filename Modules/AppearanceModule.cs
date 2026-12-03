@@ -5,17 +5,19 @@ using System.Windows.Media;
 namespace Ilha;
 
 /// <summary>
-/// Aba Aparência da ilha: cores do texto, de destaque e do fundo, vidro ou sólido e a fonte, com efeito na hora.
-/// A lista completa de fontes e "outra cor" ficam na tela de Configurações ("Mais opções…").
+/// Aba Aparência da ilha: tema pronto (claro ou escuro), cores do texto, de destaque e do fundo, vidro, sólido ou foto,
+/// fonte, efeitos e personagem, com efeito na hora. A lista completa de fontes e "outra cor" ficam na tela de
+/// Configurações ("Mais opções…").
 /// </summary>
 sealed class AppearanceModule : IIslandModule
 {
     static readonly (string Name, string Family)[] Fonts =
         [("Padrão", "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
-    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating, _aura, _seasons, _liquid;
+    readonly Button _glass, _solid, _photo, _followWindows, _always, _notch, _floating, _aura, _seasons, _liquid;
     readonly List<(Button Button, string Family)> _fonts = [];
     readonly List<(Button Button, string Kind)> _pets = [];
+    readonly List<(Border Frame, int Text, int Accent, int Back)> _themes = [];
 
     public FrameworkElement CompactView { get; } = new Grid();
     public FrameworkElement ExpandedView { get; }
@@ -42,6 +44,24 @@ sealed class AppearanceModule : IIslandModule
             grid.Children.Add(content);
         }
 
+        // Galeria: uma amostra "Aa" por tema, nas cores dele (fundo, texto e destaque); o nome fica na dica.
+        var themes = new WrapPanel();
+        foreach (var (name, text, accent, back) in SettingsWindow.Themes)
+        {
+            var sample = Ui.WithFont(new TextBlock
+            {
+                FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Inlines = { new System.Windows.Documents.Run("A") { Foreground = Fixed(text) }, new System.Windows.Documents.Run("a") { Foreground = Fixed(accent) } },
+            });
+            var frame = new Border { Width = 32, Height = 24, CornerRadius = new CornerRadius(7), Background = Fixed(back), Child = sample };
+            var chip = new Button { Content = frame, Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Tema " + name };
+            chip.Click += (_, _) => { Settings.TextColor = text; Settings.AccentColor = accent; Settings.BackgroundColor = back; };
+            System.Windows.Automation.AutomationProperties.SetName(chip, "Tema " + name);
+            themes.Children.Add(chip);
+            _themes.Add((frame, text, accent, back));
+        }
+        AddRow("Tema", themes);
+
         AddRow("Texto", SettingsWindow.SwatchRow("Cor do texto", SettingsWindow.TextColors, () => Settings.TextColor, v => Settings.TextColor = v, 24, Ui.Text));
         AddRow("Destaque", SettingsWindow.SwatchRow("Cor de destaque", SettingsWindow.AccentColors, () => Settings.AccentColor, v => Settings.AccentColor = v, 24, Ui.Text));
         AddRow("Fundo", SettingsWindow.SwatchRow("Cor do fundo", SettingsWindow.BackgroundColors, () => Settings.BackgroundColor, v => Settings.BackgroundColor = v, 24, Ui.Text));
@@ -50,9 +70,11 @@ sealed class AppearanceModule : IIslandModule
         _floating = Chip("Flutuante", () => Settings.Floating = true);
         AddRow("Forma", new WrapPanel { Children = { _notch, _floating } });
 
-        _glass = Chip("Vidro", () => Settings.SolidBackground = false);
-        _solid = Chip("Sólido", () => Settings.SolidBackground = true);
-        AddRow("Estilo", new WrapPanel { Children = { _glass, _solid } });
+        // Vidro e Sólido tiram a foto; Foto… escolhe um arquivo (a película da cor de fundo vai por cima).
+        _glass = Chip("Vidro", () => { Settings.BackgroundImage = ""; Settings.SolidBackground = false; });
+        _solid = Chip("Sólido", () => { Settings.BackgroundImage = ""; Settings.SolidBackground = true; });
+        _photo = Chip("Foto…", PickPhoto);
+        AddRow("Estilo", new WrapPanel { Children = { _glass, _solid, _photo } });
 
         var fonts = new WrapPanel();
         foreach (var (name, family) in Fonts)
@@ -96,6 +118,17 @@ sealed class AppearanceModule : IIslandModule
         grid.Unloaded += (_, _) => Settings.Changed -= Mark;
     }
 
+    static void PickPhoto()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Foto de fundo da ilha",
+            Filter = "Imagens|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.webp",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+        };
+        if (dialog.ShowDialog() == true) Settings.BackgroundImage = dialog.FileName;
+    }
+
     static Button Chip(string text, Action onClick)
     {
         var b = Ui.Button(text, 12, onClick, text: true);
@@ -103,13 +136,21 @@ sealed class AppearanceModule : IIslandModule
         return b;
     }
 
-    // Escolhido = claro com texto preto, como os botões ligados da aba Controles.
+    static SolidColorBrush Fixed(int rgb)
+    {
+        var b = new SolidColorBrush(Ui.Rgb(rgb));
+        b.Freeze();
+        return b;
+    }
+
+    // Escolhido = aceso, na cor do texto com o texto na cor do fundo, como os botões ligados da aba Controles.
     void Mark()
     {
-        bool solid = Settings.SolidBackground;
+        bool photo = Settings.BackgroundImage.Length > 0, solid = Settings.SolidBackground;
         string font = Settings.FontName;
-        Light(_glass, !solid);
-        Light(_solid, solid);
+        Light(_glass, !photo && !solid);
+        Light(_solid, !photo && solid);
+        Light(_photo, photo);
         Light(_notch, !Settings.Floating);
         Light(_floating, Settings.Floating);
         Light(_aura, Settings.Aura);
@@ -119,11 +160,18 @@ sealed class AppearanceModule : IIslandModule
         Light(_always, Settings.AlwaysAnimate);
         foreach (var (button, family) in _fonts) Light(button, family == font);
         foreach (var (button, kind) in _pets) Light(button, kind == Settings.Pet);
+        // O tema não acende (já está nas próprias cores): o atual ganha um contorno na cor do texto.
+        foreach (var (frame, text, accent, back) in _themes)
+        {
+            bool on = Settings.TextColor == text && Settings.AccentColor == accent && Settings.BackgroundColor == back;
+            frame.BorderBrush = on ? Ui.Text : Ui.Track;
+            frame.BorderThickness = new Thickness(on ? 2 : 1);
+        }
     }
 
     static void Light(Button b, bool on)
     {
         b.Background = on ? Ui.Text : Ui.Track;
-        b.Foreground = on ? Brushes.Black : Ui.Text;
+        b.Foreground = on ? Ui.Back : Ui.Text;
     }
 }

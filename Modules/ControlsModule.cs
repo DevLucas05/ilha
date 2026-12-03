@@ -82,7 +82,7 @@ sealed class ControlsModule : IIslandModule
     static void Mark(Button b, bool on)
     {
         b.Background = on ? Ui.Text : Ui.Track;
-        b.Foreground = on ? Brushes.Black : Ui.Text;
+        b.Foreground = on ? Ui.Back : Ui.Text;
     }
 
     // Primeiro clique arma ("Confirmar?"), o segundo em até 3 s executa; sem o segundo, volta ao normal.

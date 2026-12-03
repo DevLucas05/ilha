@@ -56,17 +56,23 @@ static class Ui
 {
     // Cores da personalização: pincéis compartilhados e não congelados; ApplyTheme muda a cor e a ilha inteira acompanha.
     public static readonly SolidColorBrush Text = new(Color.FromRgb(0xF5, 0xF5, 0xF5)), Dim = new(Color.FromRgb(0xB4, 0xB4, 0xB4)),
-        Accent = new(Color.FromRgb(0xF5, 0xF5, 0xF5));
+        Accent = new(Color.FromRgb(0xF5, 0xF5, 0xF5)),
+        // Cor do fundo da ilha: texto dos botões ligados (claro sobre escuro, e o contrário no tema claro).
+        Back = new(Colors.Black),
+        // Fundo de botões, trilhos de barra e capa vazia: a cor do texto a 20%, aparece sobre o vidro claro ou escuro.
+        Track = new(Color.FromArgb(0x33, 0xF5, 0xF5, 0xF5));
 
     /// <summary>Recurso dinâmico da fonte do texto (Ui.WithFont, IslandWindow.xaml). FontFamily não é Freezable: o recurso não a congela.</summary>
     public const string FontKey = "IlhaFont";
 
-    /// <summary>Fundo de botões, trilhos de barra e capa vazia: branco translúcido, que aparece sobre o vidro claro ou escuro.</summary>
-    public static readonly Brush Track = Frozen(new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)));
+    static Ui()
+    {
+        Debug.Assert(Dimmed(Color.FromRgb(0xF5, 0xF5, 0xF5)) == Color.FromRgb(0xB4, 0xB4, 0xB4));
+        Debug.Assert(IsLight(Color.FromRgb(0xF2, 0xF2, 0xF7)) && !IsLight(Color.FromRgb(0x0A, 0x1A, 0x33)) && !IsLight(Colors.Black));
+    }
 
-    static Brush Frozen(SolidColorBrush b) { b.Freeze(); return b; }
-
-    static Ui() => Debug.Assert(Dimmed(Color.FromRgb(0xF5, 0xF5, 0xF5)) == Color.FromRgb(0xB4, 0xB4, 0xB4));
+    /// <summary>Cor clara (fundo do tema claro)? Pela luminância percebida.</summary>
+    public static bool IsLight(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255 > 0.6;
 
     /// <summary>
     /// A ilha se mexe? Segue "Mostrar animações" do Windows (movimento reduzido), a não ser que o usuário peça
@@ -81,6 +87,8 @@ static class Ui
         Text.Color = Rgb(Settings.TextColor);
         Dim.Color = Dimmed(Text.Color);
         Accent.Color = Rgb(Settings.AccentColor);
+        Back.Color = Rgb(Settings.BackgroundColor);
+        Track.Color = Color.FromArgb(0x33, Text.Color.R, Text.Color.G, Text.Color.B);
         var resources = Application.Current.Resources;
         // Trocar o recurso refaz o layout de tudo: só quando a fonte mudou (os sliders disparam Changed a cada passo).
         string font = Settings.FontName + ", Segoe UI";
