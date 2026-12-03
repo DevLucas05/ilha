@@ -25,6 +25,7 @@ public partial class App : Application
             return;
         }
         if (e.Args is ["--codex-notify", var payload]) { ClaudeModule.HandleCodexNotify(payload); Shutdown(); return; }
+        if (e.Args is ["--uninstall", ..] ) { Uninstaller.Run(dryRun: e.Args.Contains("--dry-run")); Shutdown(); return; }
         // Fonte e cores da personalização, antes de qualquer módulo criar texto.
         Ui.ApplyTheme();
         Settings.Changed += Ui.ApplyTheme;
@@ -55,6 +56,7 @@ public partial class App : Application
         // Uma ilha só: o atalho clicado com a ilha já aberta (pelo início do Windows) não abre outra.
         _single = new Mutex(true, @"Local\Ilha", out bool first);
         if (!first) { Shutdown(); return; }
+        Uninstaller.Register();   // a cópia instalada aparece em "Aplicativos instalados", com o desinstalar
         var island = new IslandWindow(Modules());
         island.Show();
         // Pincel da personalização num ResourceDictionary ou Style é congelado pelo WPF: a troca de cor derrubaria a ilha.
