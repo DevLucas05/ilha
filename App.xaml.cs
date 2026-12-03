@@ -1,0 +1,56 @@
+using System.Windows;
+using Microsoft.Win32;
+using Forms = System.Windows.Forms;
+
+namespace Ilha;
+
+public partial class App : Application
+{
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    Forms.NotifyIcon? _tray;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        new IslandWindow().Show();
+        _tray = new Forms.NotifyIcon
+        {
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
+            Text = "Ilha",
+            ContextMenuStrip = TrayMenu(),
+            Visible = true,
+        };
+    }
+
+    Forms.ContextMenuStrip TrayMenu()
+    {
+        var startup = new Forms.ToolStripMenuItem("Iniciar com o Windows") { Checked = StartsWithWindows, CheckOnClick = true };
+        startup.CheckedChanged += (_, _) => StartsWithWindows = startup.Checked;
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add(startup);
+        menu.Items.Add("Sair", null, (_, _) => Shutdown());
+        return menu;
+    }
+
+    // Grava o caminho do exe que está rodando: ligue pela cópia publicada, não pela do `dotnet run`.
+    static bool StartsWithWindows
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue("Ilha") != null;
+        }
+        set
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (value) key.SetValue("Ilha", $"\"{Environment.ProcessPath}\"");
+            else key.DeleteValue("Ilha", throwOnMissingValue: false);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _tray?.Dispose();   // sem isso o ícone fica na bandeja até o mouse passar por cima
+        base.OnExit(e);
+    }
+}

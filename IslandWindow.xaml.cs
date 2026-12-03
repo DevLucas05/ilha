@@ -109,9 +109,6 @@ public partial class IslandWindow : Window
         SetOpen(true);
     }
 
-    // ponytail: botão direito fecha o app só até existir o ícone da bandeja
-    void Island_MouseRightButtonUp(object sender, MouseButtonEventArgs e) => Close();
-
     void Unlock()
     {
         _locked = false;

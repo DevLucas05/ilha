@@ -4,8 +4,17 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- só pelo NotifyIcon da bandeja -->
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>ilha.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- nomes do WinForms colidem com os do WPF (Application, Point...) -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
 </Project>

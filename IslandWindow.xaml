@@ -8,7 +8,7 @@
     <!-- Fora do entalhe os pixels são 100% transparentes: o Windows manda o clique para a janela de trás. -->
     <Border x:Name="Island" Background="Black" HorizontalAlignment="Center" VerticalAlignment="Top"
             MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
-            MouseLeftButtonDown="Island_MouseLeftButtonDown" MouseRightButtonUp="Island_MouseRightButtonUp">
+            MouseLeftButtonDown="Island_MouseLeftButtonDown">
         <Grid ClipToBounds="True">
             <TextBlock x:Name="CompactContent" Foreground="#EDEDED" FontSize="12" Margin="16,0"
                        HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
