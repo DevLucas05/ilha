@@ -168,6 +168,9 @@ public partial class IslandWindow : Window
         base.OnSourceInitialized(e);
         var hwnd = _hwnd = new WindowInteropHelper(this).Handle;
         Native.NoActivate(hwnd);
+        // Ctrl+Alt+O abre e trava a ilha (ou fecha, se já travada), como no Atoll; ocupado por outro app, fica sem.
+        HwndSource.FromHwnd(hwnd).AddHook(WndProc);
+        Native.RegisterCtrlAltHotKey(hwnd, HotKeyOpen, 'O');
         // Vidro: só com "Efeitos de transparência" ligado no Windows e com a janela fora das capturas.
         if (TransparencyEnabled() && Native.ExcludeFromCapture(hwnd))
         {
@@ -216,11 +219,25 @@ public partial class IslandWindow : Window
     {
         bool click = _pressed && !_dragging;
         Island.ReleaseMouseCapture();
-        if (!click) return;
+        if (click) ToggleLockedOpen();
+    }
+
+    void ToggleLockedOpen()
+    {
         if (_locked) { Unlock(restoreFocus: true); return; }
+        _openDelay.Stop();
+        _closeDelay.Stop();
         _locked = true;
         _lockWatch.Start();
         SetOpen(true);
+    }
+
+    const int HotKeyOpen = 1;
+
+    IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == Native.WM_HOTKEY && wParam == HotKeyOpen && IsVisible) { ToggleLockedOpen(); handled = true; }
+        return IntPtr.Zero;
     }
 
     // ---- teclado: a ilha só pega o foco quando você clica num campo de texto dela, e devolve ao fechar

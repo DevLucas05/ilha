@@ -50,6 +50,14 @@ static class Native
         SetWindowLong(hwnd, GWL_EXSTYLE, on ? ex | WS_EX_NOACTIVATE : ex & ~WS_EX_NOACTIVATE);
     }
 
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint vk);
+
+    /// <summary>Atalho global Ctrl+Alt+tecla (sem repetir ao segurar). false se outro programa já o tem.</summary>
+    public static bool RegisterCtrlAltHotKey(IntPtr hwnd, int id, char key) =>
+        RegisterHotKey(hwnd, id, 0x0001 /* ALT */ | 0x0002 /* CONTROL */ | 0x4000 /* NOREPEAT */, key);
+
+    public const int WM_HOTKEY = 0x0312;
+
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
 
