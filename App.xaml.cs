@@ -15,7 +15,14 @@ public partial class App : Application
         base.OnStartup(e);
         // Hook do Claude Code: processo curto, sem janela, antes da trava de instância única.
         // ponytail: ~200 ms por evento porque o WPF já subiu; Main próprio que pula o WPF se pesar (hooks são async)
-        if (e.Args is ["--claude-hook"]) { ClaudeModule.HandleHook(Console.In); Shutdown(); return; }
+        // O Claude Code fala UTF-8; Console.In usaria a página OEM do console e os acentos virariam lixo.
+        if (e.Args is ["--claude-hook"])
+        {
+            using var stdin = new System.IO.StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false));
+            ClaudeModule.HandleHook(stdin);
+            Shutdown();
+            return;
+        }
 #if DEBUG
         // Teste visual: a ilha fica fora das capturas de tela (vidro), então desenha a si mesma num PNG e fecha.
         // Ilha.exe --render saida.png [--page Claude]; ignora a trava de instância única.
