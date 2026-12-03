@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -101,13 +100,5 @@ sealed class DownloadsModule : IIslandModule
         Changed?.Invoke();
     }
 
-    static string? DownloadsFolder()
-    {
-        var id = new Guid("374DE290-123F-4565-9164-39C4925E467B");   // FOLDERID_Downloads
-        if (SHGetKnownFolderPath(ref id, 0, IntPtr.Zero, out var path) != 0) return null;
-        try { return Marshal.PtrToStringUni(path); }
-        finally { Marshal.FreeCoTaskMem(path); }
-    }
-
-    [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
+    static string? DownloadsFolder() => Native.KnownFolder("374DE290-123F-4565-9164-39C4925E467B");   // FOLDERID_Downloads
 }

@@ -19,6 +19,17 @@ static class Native
     /// </summary>
     public static bool ExcludeFromCapture(IntPtr hwnd) => SetWindowDisplayAffinity(hwnd, 0x11);
 
+    [DllImport("shell32.dll")] static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
+
+    /// <summary>Pasta conhecida do Windows (FOLDERID_*), onde o usuário a pôs; null se não houver.</summary>
+    public static string? KnownFolder(string folderId)
+    {
+        var id = new Guid(folderId);
+        if (SHGetKnownFolderPath(ref id, 0, IntPtr.Zero, out var path) != 0) return null;
+        try { return Marshal.PtrToStringUni(path); }
+        finally { Marshal.FreeCoTaskMem(path); }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct WinRect { public int Left, Top, Right, Bottom; }
 
