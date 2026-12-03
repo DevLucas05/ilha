@@ -142,6 +142,93 @@ static class CoreAudio
     [StructLayout(LayoutKind.Sequential)]
     public struct PropertyKey { public Guid FormatId; public int PropertyId; }
 
+    // ---- sessões de áudio por programa (audiopolicy.h): mixer por app e volume do player
+
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioSessionManager2
+    {
+        [PreserveSig] int GetAudioSessionControl(IntPtr group, uint flags, out IntPtr control);
+        [PreserveSig] int GetSimpleAudioVolume(IntPtr group, uint flags, out IntPtr volume);
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator sessions);
+    }
+
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioSessionEnumerator
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetSession(int index, out IAudioSessionControl2 session);
+    }
+
+    [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioSessionControl2
+    {
+        [PreserveSig] int GetState(out int state);   // 0 inativa, 1 ativa, 2 expirada
+        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        [PreserveSig] int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string name, ref Guid context);
+        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string path);
+        [PreserveSig] int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string path, ref Guid context);
+        [PreserveSig] int GetGroupingParam(out Guid group);
+        [PreserveSig] int SetGroupingParam(ref Guid group, ref Guid context);
+        [PreserveSig] int RegisterAudioSessionNotification(IntPtr client);
+        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr client);
+        [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetProcessId(out uint pid);
+        [PreserveSig] int IsSystemSoundsSession();   // S_OK (0) = sons do sistema
+    }
+
+    [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface ISimpleAudioVolume
+    {
+        [PreserveSig] int SetMasterVolume(float level, ref Guid context);
+        [PreserveSig] int GetMasterVolume(out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid context);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+
+    /// <summary>Um programa que toca som: todas as sessões dele na saída padrão (o Chrome abre várias).</summary>
+    public sealed record AppAudio(string Name, IReadOnlyList<ISimpleAudioVolume> Sessions)
+    {
+        public float Volume { get { Sessions[0].GetMasterVolume(out float v); return v; } }
+        public bool Muted { get { Sessions[0].GetMute(out bool m); return m; } }
+
+        public void SetVolume(float level) { var ctx = Guid.Empty; foreach (var s in Sessions) s.SetMasterVolume(level, ref ctx); }
+        public void SetMute(bool mute) { var ctx = Guid.Empty; foreach (var s in Sessions) s.SetMute(mute, ref ctx); }
+    }
+
+    /// <summary>Programas com som na saída padrão, agrupados por processo; sessões expiradas ficam de fora.</summary>
+    public static List<AppAudio> Apps()
+    {
+        var byName = new Dictionary<string, List<ISimpleAudioVolume>>();
+        var devices = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        if (devices.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return [];
+        var iid = typeof(IAudioSessionManager2).GUID;
+        if (device.Activate(ref iid, 1, IntPtr.Zero, out var manager) != 0) return [];
+        if (((IAudioSessionManager2)manager).GetSessionEnumerator(out var sessions) != 0) return [];
+        sessions.GetCount(out int count);
+        for (int i = 0; i < count; i++)
+        {
+            if (sessions.GetSession(i, out var session) != 0) continue;
+            session.GetState(out int state);
+            if (state == 2) continue;
+            string name = session.IsSystemSoundsSession() == 0 ? "Sons do sistema" : ProcessName(session);
+            if (!byName.TryGetValue(name, out var list)) byName[name] = list = [];
+            list.Add((ISimpleAudioVolume)session);
+        }
+        return byName.Select(kv => new AppAudio(kv.Key, kv.Value)).OrderBy(a => a.Name).ToList();
+    }
+
+    static string ProcessName(IAudioSessionControl2 session)
+    {
+        session.GetProcessId(out uint pid);
+        try
+        {
+            string name = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName;
+            return name.Length > 0 ? char.ToUpper(name[0]) + name[1..] : name;
+        }
+        catch (ArgumentException) { return "Programa encerrado"; }
+    }
+
     /// <summary>AUDIO_VOLUME_NOTIFICATION_DATA sem o array de canais do fim.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct VolumeNotification { public Guid EventContext; public int Muted; public float MasterVolume; public uint Channels; }
