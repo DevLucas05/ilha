@@ -20,3 +20,20 @@ Start-Process "$env:LOCALAPPDATA\Programs\Ilha\Ilha.exe"
 ```
 
 Precisa do .NET 8 Desktop Runtime (vem junto com o SDK).
+
+## Status do Claude Code
+
+A ilha mostra cada sessão do Claude Code (trabalhando, precisa de você, terminou) a partir dos hooks
+dele. O próprio exe instalado é o hook: `Ilha.exe --claude-hook` lê o evento no stdin e grava o estado
+em `%LOCALAPPDATA%\Ilha\claude`. Os hooks são `async`: não atrasam nem alteram o Claude Code.
+
+Junte isto ao `"hooks"` de `~/.claude/settings.json` (troque `<usuário>`; mantenha os hooks que já existem):
+
+```json
+"UserPromptSubmit":  [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
+"PermissionRequest": [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
+"PostToolUse":       [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
+"Notification":      [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
+"Stop":              [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }],
+"SessionEnd":        [{ "hooks": [{ "type": "command", "command": "\"C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe\" --claude-hook", "async": true }] }]
+```

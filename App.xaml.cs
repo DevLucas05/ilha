@@ -13,10 +13,13 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Hook do Claude Code: processo curto, sem janela, antes da trava de instância única.
+        // ponytail: ~200 ms por evento porque o WPF já subiu; Main próprio que pula o WPF se pesar (hooks são async)
+        if (e.Args is ["--claude-hook"]) { ClaudeModule.HandleHook(Console.In); Shutdown(); return; }
         // Uma ilha só: o atalho clicado com a ilha já aberta (pelo início do Windows) não abre outra.
         _single = new Mutex(true, @"Local\Ilha", out bool first);
         if (!first) { Shutdown(); return; }
-        new IslandWindow([new MusicModule(), new TimerModule(), new MicCameraModule(), new SystemModule()]).Show();
+        new IslandWindow([new MusicModule(), new ClaudeModule(), new TimerModule(), new MicCameraModule(), new SystemModule()]).Show();
         _tray = new Forms.NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
