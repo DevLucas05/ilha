@@ -221,6 +221,9 @@ public partial class IslandWindow : Window
         Island.CornerRadius = new CornerRadius(0, 0, r, r);
         CompactContent.Opacity = Math.Clamp(1 - p * 2, 0, 1);
         OpenContent.Opacity = Math.Clamp(p * 2 - 1, 0, 1);
+        // Fechada, o conteúdo aberto (progresso, timer, CPU) não é desenhado: cada quadro redesenha a
+        // janela transparente inteira. Hidden ainda é medido, então FitOpenHeight continua certo.
+        OpenContent.Visibility = OpenContent.Opacity > 0 ? Visibility.Visible : Visibility.Hidden;
     }
 
     static double Lerp(double a, double b, double t) => a + (b - a) * t;
