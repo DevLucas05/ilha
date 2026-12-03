@@ -16,20 +16,48 @@ sealed class SettingsWindow : Window
     static SettingsWindow? _open;
 
     // Cores próprias, fora da personalização: uma cor de texto ruim na ilha não pode deixar esta tela ilegível.
-    static readonly Brush Fg = Ui.Gray(0xF5), Muted = Ui.Gray(0xB4), Ring = Ui.Gray(0x55);
+    static readonly Brush Fg = Ui.Gray(0xF5), Muted = Ui.Gray(0xB4);
 
-    static readonly (string Name, int Rgb)[] TextColors =
+    // Cores prontas, também usadas pela aba Aparência da ilha (AppearanceModule).
+    internal static readonly (string Name, int Rgb)[] TextColors =
         [("Branco", 0xF5F5F5), ("Gelo", 0xDCE8FF), ("Creme", 0xFFF0D6), ("Menta", 0xD6FFE9), ("Rosa", 0xFFDDE7), ("Lavanda", 0xE6DDFF)];
-    static readonly (string Name, int Rgb)[] AccentColors =
+    internal static readonly (string Name, int Rgb)[] AccentColors =
         [("Branco", 0xF5F5F5), ("Laranja", 0xFF9F0A), ("Amarelo", 0xFFD60A), ("Verde", 0x30D158), ("Ciano", 0x64D2FF), ("Azul", 0x0A84FF), ("Roxo", 0xBF5AF2), ("Rosa", 0xFF375F)];
-    static readonly (string Name, int Rgb)[] BackgroundColors =
+    internal static readonly (string Name, int Rgb)[] BackgroundColors =
         [("Preto", 0x000000), ("Grafite", 0x1C1C1E), ("Azul-noite", 0x0A1A33), ("Floresta", 0x0B2A1E), ("Vinho", 0x330A16), ("Ameixa", 0x24103A), ("Café", 0x2A1C10)];
 
-    // Bolinha de cor: o Button dá teclado (Tab + Espaço) e leitor de tela; o modelo só desenha o círculo.
+    // Bolinha de cor: o Button dá teclado (Tab + Espaço) e leitor de tela; o modelo desenha a cor com um contorno fino
+    // (o preto aparece sobre fundo escuro) e, separado por uma folga, o anel de escolhida (BorderBrush), visível até no branco.
     static readonly ControlTemplate SwatchTemplate = (ControlTemplate)XamlReader.Parse(
         "<ControlTemplate TargetType='Button' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
-        "<Border Width='26' Height='26' CornerRadius='13' BorderThickness='2' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}'/>" +
+        "<Grid Background='Transparent'><Ellipse StrokeThickness='2' Stroke='{TemplateBinding BorderBrush}'/>" +
+        "<Ellipse Margin='4' StrokeThickness='1' Stroke='#40FFFFFF' Fill='{TemplateBinding Background}'/></Grid>" +
         "</ControlTemplate>");
+
+    /// <summary>
+    /// Fileira de bolinhas de cor; a escolhida ganha o anel <paramref name="selected"/>. Acompanha o Settings.Changed
+    /// enquanto está na tela, então a ilha e esta janela mostram sempre a mesma escolha.
+    /// </summary>
+    internal static WrapPanel SwatchRow(string label, (string Name, int Rgb)[] presets, Func<int> get, Action<int> set,
+        double size, Brush selected)
+    {
+        var row = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (name, rgb) in presets)
+        {
+            var swatch = new Button
+            {
+                Template = SwatchTemplate, Width = size, Height = size, Background = new SolidColorBrush(Ui.Rgb(rgb)), Tag = rgb,
+                ToolTip = name, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, size / 8, 2),
+            };
+            AutomationProperties.SetName(swatch, $"{label}: {name}");
+            swatch.Click += (_, _) => set(rgb);
+            row.Children.Add(swatch);
+        }
+        void Mark() { foreach (var b in row.Children.OfType<Button>().Where(b => b.Tag is int)) b.BorderBrush = (int)b.Tag == get() ? selected : Brushes.Transparent; }
+        row.Loaded += (_, _) => { Mark(); Settings.Changed += Mark; };
+        row.Unloaded += (_, _) => Settings.Changed -= Mark;
+        return row;
+    }
 
     public static void ShowOrFocus()
     {
@@ -117,27 +145,18 @@ sealed class SettingsWindow : Window
         return new StackPanel { Children = { caption, slider } };
     }
 
-    // Uma fileira de cores prontas e "Outra…" (o seletor de cores do Windows); a escolhida ganha o anel claro.
+    // Cores prontas e "Outra…" (o seletor de cores do Windows).
     static FrameworkElement Swatches(string label, (string Name, int Rgb)[] presets, Func<int> get, Action<int> set)
     {
-        var row = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        void Mark() { foreach (var b in row.Children.OfType<Button>().Where(b => b.Tag is int)) b.BorderBrush = (int)b.Tag == get() ? Fg : Ring; }
-        void Pick(int rgb) { set(rgb); Mark(); }
-        foreach (var (name, rgb) in presets)
-        {
-            var swatch = new Button { Template = SwatchTemplate, Background = new SolidColorBrush(Ui.Rgb(rgb)), Tag = rgb, ToolTip = name, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 6, 4) };
-            AutomationProperties.SetName(swatch, $"{label}: {name}");
-            swatch.Click += (_, _) => Pick(rgb);
-            row.Children.Add(swatch);
-        }
+        var row = SwatchRow(label, presets, get, set, 32, Fg);
+        row.Margin = new Thickness(0, 6, 0, 0);
         var other = new Button { Content = "Outra…", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(2, 0, 0, 4), VerticalAlignment = VerticalAlignment.Center };
         other.Click += (_, _) =>
         {
             using var dialog = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(unchecked((int)0xFF000000) | get()) };
-            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) Pick(dialog.Color.ToArgb() & 0xFFFFFF);
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) set(dialog.Color.ToArgb() & 0xFFFFFF);
         };
         row.Children.Add(other);
-        Mark();
         return new StackPanel { Children = { Caption(label), row } };
     }
 }
