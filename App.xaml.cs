@@ -42,6 +42,13 @@ public partial class App : Application
             new ScreenshotEditor(image, shotFile).Show();
             return;
         }
+        // Folha dos personagens (cada um em cada emoção), em PNG: Ilha.exe --pets folha.png
+        if (e.Args is ["--pets", var sheet])
+        {
+            PetLayer.RenderSheet(sheet);
+            Shutdown();
+            return;
+        }
         // Teste visual: a ilha fica fora das capturas de tela (vidro), então desenha a si mesma num PNG e fecha.
         // Ilha.exe --render saida.png [--page Claude]; ignora a trava de instância única.
         if (Array.IndexOf(e.Args, "--render") is var r and >= 0)

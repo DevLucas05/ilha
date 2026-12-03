@@ -107,6 +107,7 @@ public partial class IslandWindow : Window
         ((Grid)Island.Child).Children.Insert(0, _handleBar);   // a alça, por baixo do conteúdo
         ((Grid)Island.Child).Children.Insert(0, _aura);
         ((Grid)Island.Child).Children.Insert(0, _seasons);   // atrás de tudo
+        ((Grid)Content).Children.Add(_pet);   // fora do entalhe, à esquerda (a pílula do Discord fica à direita)
         _auraTick.Tick += (_, _) => AuraFrame();
         WireFileDrop();
         UpdateStatus();
@@ -374,7 +375,11 @@ public partial class IslandWindow : Window
         _auraOn = Settings.Aura;
         _seasonsOn = Settings.Seasons;
         UpdateSeasons();
-        if (_auraOn) _auraTick.Start(); else { _auraTick.Stop(); _aura.Opacity = 0; }
+        _pet.Kind = Settings.Pet;
+        _petOn = Settings.Pet != "";
+        _pet.Margin = new Thickness(0, (_floating ? FloatGap : 0) + (CompactH - PetLayer.H) / 2, CompactW + 2 * 8 + PetLayer.W, 0);
+        if (_auraOn || _petOn) _auraTick.Start(); else _auraTick.Stop();
+        if (!_auraOn) _aura.Opacity = 0;
         if (_tabButtons.Count > 0) ApplyTabs();
         Island.Margin = new Thickness(0, _floating ? FloatGap : 0, 0, 0);
         Island.BorderThickness = _floating ? new Thickness(1) : new Thickness(1, 0, 1, 1);
@@ -719,9 +724,14 @@ public partial class IslandWindow : Window
         try { _meter?.GetPeakValue(out peak); }
         catch (System.Runtime.InteropServices.COMException) { _meter = null; }
         _auraLevel = peak > _auraLevel ? peak : _auraLevel * 0.86;   // sobe na hora, desce devagar
-        double target = Tucked || !IsVisible ? 0 : Math.Min(1, _auraLevel * 1.5);
+        double target = !_auraOn || Tucked || !IsVisible ? 0 : Math.Min(1, _auraLevel * 1.5);
         if (Math.Abs(_aura.Opacity - target) > 0.01) _aura.Opacity = target;
+        if (_petOn && IsVisible) { var c = Forms.Cursor.Position; _pet.Frame(_auraLevel, new Point(c.X, c.Y), Native.IdleMilliseconds(), Ui.Motion); }
     }
+
+    // Personagem (Aparência): sentado à esquerda da compacta; aberta ou em alça, some junto com o conteúdo da compacta.
+    readonly PetLayer _pet = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
+    bool _petOn;
 
     // Estações (Aparência): só na compacta, visível e com movimento; aberta, em alça ou escondida, param.
     readonly SeasonLayer _seasons = new();
@@ -844,6 +854,7 @@ public partial class IslandWindow : Window
             : NotchShape(x, Island.Width, Island.Height, r);
         CompactContent.Opacity = CompactDots.Opacity = Math.Clamp(1 - p * 2, 0, 1) * Math.Clamp(1 - t * 2, 0, 1);
         _handleBar.Opacity = Math.Clamp(t, 0, 1);
+        _pet.Opacity = CompactContent.Opacity;
         OpenContent.Opacity = Math.Clamp(p * 2 - 1, 0, 1);
         // Fechada, o conteúdo aberto (progresso, timer, CPU) não é desenhado: cada quadro redesenha a
         // janela transparente inteira. Hidden ainda é medido, então FitOpenHeight continua certo.

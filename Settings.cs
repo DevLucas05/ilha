@@ -52,10 +52,13 @@ static class Settings
     /// <summary>Estações animadas dentro da ilha compacta (ligadas por padrão).</summary>
     public static bool Seasons { get => Get("Seasons", 1) == 1; set => Set("Seasons", value ? 1 : 0); }
 
+    /// <summary>Personagem ao lado da ilha compacta: "" (nenhum, o padrão), "Bolinha" ou "Gato".</summary>
+    public static string Pet { get => Get("Pet", ""); set => Set("Pet", value); }
+
     /// <summary>Hemisfério sul? Pela latitude da cidade do clima; sem cidade, sul (português do Brasil).</summary>
     public static bool Southern => Get("WeatherPlace", "").Split('|') is [var lat, ..] && double.TryParse(lat, System.Globalization.CultureInfo.InvariantCulture, out var l) ? l < 0 : true;
 
-    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating", "Aura", "Seasons"];
+    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating", "Aura", "Seasons", "Pet"];
 
     public static void ResetAppearance()
     {
