@@ -11,8 +11,8 @@ namespace Ilha;
 
 public partial class IslandWindow : Window
 {
-    // Tamanhos do entalhe em DIPs. A altura aberta sai do conteúdo dos módulos (FitOpenHeight);
-    // a janela tem a maior altura aberta possível + folga para a mola passar do ponto.
+    // Tamanhos do entalhe em DIPs. A altura aberta sai do conteúdo dos módulos (FitOpenHeight), limitada
+    // pela janela (480, com todos os módulos mostrando algo), que tem folga para a mola passar do ponto.
     const double CompactW = 200, CompactH = 32, CompactR = 14;
     const double OpenW = 400, OpenR = 32;
     double _openH = 140;
@@ -77,6 +77,8 @@ public partial class IslandWindow : Window
     {
         OpenContent.Measure(new Size(OpenW - OpenContent.Margin.Left - OpenContent.Margin.Right, double.PositiveInfinity));
         _openH = Math.Max(CompactH + 24, OpenContent.Margin.Top + OpenContent.DesiredSize.Height + 6);
+        // Nunca maior que a janela (menos a folga da mola): o que passar disso é cortado dentro da ilha.
+        _openH = Math.Min(_openH, Height - 24);
         ApplyOpenness();
     }
 
