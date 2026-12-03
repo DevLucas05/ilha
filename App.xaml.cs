@@ -45,7 +45,7 @@ public partial class App : Application
     static IIslandModule[] Modules() =>
     [
         new MusicModule(), new ClaudeModule(), new TimerModule(), new MicCameraModule(), new BluetoothModule(),
-        new SystemModule(), new VolumeModule(), new AgentModule(),
+        new SystemModule(), new VolumeModule(), new AgentModule(), new ClockModule(),
     ];
 
     Forms.ContextMenuStrip TrayMenu()
