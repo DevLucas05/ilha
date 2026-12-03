@@ -47,7 +47,7 @@
                 PreviewMouseLeftButtonDown="Island_PreviewMouseLeftButtonDown"
                 MouseLeftButtonDown="Island_MouseLeftButtonDown" MouseMove="Island_MouseMove"
                 MouseLeftButtonUp="Island_MouseLeftButtonUp" LostMouseCapture="Island_LostMouseCapture"
-                MouseWheel="Island_MouseWheel">
+                MouseWheel="Island_MouseWheel" MouseRightButtonUp="Island_MouseRightButtonUp">
             <Border.BorderBrush>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                     <GradientStop Color="#80FFFFFF" Offset="0"/>

@@ -55,7 +55,13 @@ public partial class App : Application
         startup.CheckedChanged += (_, _) => StartsWithWindows = startup.Checked;
         var locked = new Forms.ToolStripMenuItem("Travar posição") { Checked = island.PositionLocked, CheckOnClick = true };
         locked.CheckedChanged += (_, _) => island.PositionLocked = locked.Checked;
+        var hidden = new Forms.ToolStripMenuItem("Esconder a ilha") { CheckOnClick = true };
+        hidden.CheckedChanged += (_, _) => island.UserHidden = hidden.Checked;
+        island.HiddenChanged += () => hidden.Checked = island.UserHidden;
         var menu = new Forms.ContextMenuStrip();
+        // O mesmo menu abre pelo botão direito na própria ilha, no cursor.
+        island.MenuRequested += () => menu.Show(Forms.Cursor.Position);
+        menu.Items.Add(hidden);
         menu.Items.Add("Centralizar no topo", null, (_, _) => island.CenterOnTop());
         menu.Items.Add(locked);
         menu.Items.Add(new Forms.ToolStripSeparator());

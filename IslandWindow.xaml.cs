@@ -72,7 +72,7 @@ public partial class IslandWindow : Window
         // Some com jogo, vídeo ou apresentação em tela cheia e volta quando eles saem.
         _fullscreenWatch.Tick += (_, _) =>
         {
-            bool hide = Native.FullscreenInFront();
+            bool hide = _userHidden || Native.FullscreenInFront();
             if (hide == !IsVisible) return;
             if (hide) { Unlock(restoreFocus: false); Hide(); }
             else Show();
@@ -302,8 +302,39 @@ public partial class IslandWindow : Window
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == Native.WM_HOTKEY && wParam == HotKeyOpen && IsVisible) { ToggleLockedOpen(); handled = true; }
+        if (msg != Native.WM_HOTKEY || wParam != HotKeyOpen) return IntPtr.Zero;
+        handled = true;
+        if (_userHidden) { UserHidden = false; HiddenChanged?.Invoke(); }   // escondida: o atalho traz de volta
+        if (IsVisible) ToggleLockedOpen();
         return IntPtr.Zero;
+    }
+
+    // ---- menu de contexto e "Esconder a ilha" (o App mostra o mesmo menu da bandeja)
+
+    bool _userHidden;
+
+    /// <summary>Botão direito na ilha: o App abre o menu no cursor.</summary>
+    public event Action? MenuRequested;
+
+    /// <summary>A ilha mudou de escondida para visível (ou o contrário) por fora do menu (Ctrl+Alt+O).</summary>
+    public event Action? HiddenChanged;
+
+    /// <summary>Escondida pelo usuário: fica assim até desmarcar no menu ou Ctrl+Alt+O, mesmo saindo da tela cheia.</summary>
+    public bool UserHidden
+    {
+        get => _userHidden;
+        set
+        {
+            _userHidden = value;
+            if (value) { Unlock(restoreFocus: false); Hide(); }
+            else if (!Native.FullscreenInFront()) Show();
+        }
+    }
+
+    void Island_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        MenuRequested?.Invoke();
+        e.Handled = true;
     }
 
     // ---- teclado: a ilha só pega o foco quando você clica num campo de texto dela, e devolve ao fechar
