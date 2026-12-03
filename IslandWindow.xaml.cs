@@ -1,9 +1,12 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using Windows.Media.Control;
+using Forms = System.Windows.Forms;
 
 namespace Ilha;
 
@@ -29,16 +32,55 @@ public partial class IslandWindow : Window
     public IslandWindow()
     {
         InitializeComponent();
-        Left = (SystemParameters.PrimaryScreenWidth - Width) / 2;
+        RestorePosition();
         _openDelay.Tick += (_, _) => { _openDelay.Stop(); SetOpen(true); };
         _closeDelay.Tick += (_, _) => { _closeDelay.Stop(); SetOpen(false); };
         _lockWatch.Tick += (_, _) =>
         {
-            if (Native.KeyDown(Native.VK_ESCAPE) || (Native.MouseDown() && !Island.IsMouseOver)) Unlock();
+            // _pressed: num arraste rápido o cursor pode sair da ilha por um quadro; isso não é "clique fora"
+            if (Native.KeyDown(Native.VK_ESCAPE) || (Native.MouseDown() && !Island.IsMouseOver && !_pressed)) Unlock();
         };
         ApplyOpenness();
         Loaded += async (_, _) => await WatchMediaAsync();
     }
+
+    // ---- posição: arrastar com o botão esquerdo; salva em HKCU\Software\Ilha
+
+    const string SettingsKey = @"Software\Ilha";
+    Point _pressCursor, _pressWindow;
+    bool _pressed, _dragging;
+
+    void RestorePosition()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(SettingsKey);
+        if (key?.GetValue("Left") is int left && key.GetValue("Top") is int top && OnScreen(left + Width / 2, top))
+            (Left, Top) = (left, top);
+        else
+            (Left, Top) = ((SystemParameters.PrimaryScreenWidth - Width) / 2, 0);
+    }
+
+    // ponytail: retângulo que envolve todos os monitores; um vão entre monitores desalinhados passa no teste
+    static bool OnScreen(double x, double y) =>
+        x >= SystemParameters.VirtualScreenLeft && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth &&
+        y >= SystemParameters.VirtualScreenTop && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight;
+
+    void SavePosition()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(SettingsKey);
+        key.SetValue("Left", (int)Math.Round(Left));
+        key.SetValue("Top", (int)Math.Round(Top));
+    }
+
+    // Cursor da tela inteira (GetCursorPos) em DIPs: a posição do evento é relativa à janela, que se move junto.
+    Point CursorDip()
+    {
+        var p = Forms.Cursor.Position;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        return new Point(p.X / dpi.DpiScaleX, p.Y / dpi.DpiScaleY);
+    }
+
+    double ScreenTopDip() =>
+        Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds.Top / VisualTreeHelper.GetDpi(this).DpiScaleY;
 
     // ---- spike: título da música pelo controle de mídia do Windows (vira o MusicModule depois)
 
@@ -99,14 +141,46 @@ public partial class IslandWindow : Window
         if (_open && !_locked) _closeDelay.Start();
     }
 
+    // Apertar captura o mouse; andar 6 px vira arraste, soltar antes disso é clique.
     void Island_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_locked) { Unlock(); return; }
         _openDelay.Stop();
         _closeDelay.Stop();
+        (_pressCursor, _pressWindow, _pressed, _dragging) = (CursorDip(), new Point(Left, Top), true, false);
+        Island.CaptureMouse();
+    }
+
+    void Island_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_pressed) return;
+        var d = CursorDip() - _pressCursor;
+        if (!_dragging && Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
+        _dragging = true;
+        Left = _pressWindow.X + d.X;
+        Top = Math.Max(_pressWindow.Y + d.Y, ScreenTopDip());   // não sobe além da borda do monitor
+    }
+
+    void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        bool click = _pressed && !_dragging;
+        Island.ReleaseMouseCapture();
+        if (!click) return;
+        if (_locked) { Unlock(); return; }
         _locked = true;
         _lockWatch.Start();
         SetOpen(true);
+    }
+
+    // Soltou o botão ou perdeu a captura (Alt+Tab no meio do arraste): fim do arraste.
+    void Island_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (_dragging)
+        {
+            double top = ScreenTopDip();
+            if (Top < top + 12) Top = top;   // perto do topo: encaixa como entalhe
+            SavePosition();
+        }
+        _pressed = _dragging = false;
     }
 
     void Unlock()
