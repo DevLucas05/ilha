@@ -31,6 +31,9 @@ public partial class IslandWindow : Window
     readonly DispatcherTimer _lockWatch = new() { Interval = TimeSpan.FromMilliseconds(16) };
     bool _open, _locked;
     readonly DispatcherTimer _fullscreenWatch = new() { Interval = TimeSpan.FromSeconds(1) };
+    readonly ScreenBackdrop _backdrop = new();
+    // ponytail: copia a janela inteira (110×120 px reduzidos) a ~16 fps; só a área da ilha se a CPU pesar
+    readonly DispatcherTimer _glassTick = new() { Interval = TimeSpan.FromMilliseconds(60) };
 
     public IslandWindow(IReadOnlyList<IIslandModule> modules)
     {
@@ -132,7 +135,16 @@ public partial class IslandWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        Native.NoActivate(new WindowInteropHelper(this).Handle);
+        var hwnd = new WindowInteropHelper(this).Handle;
+        Native.NoActivate(hwnd);
+        // Vidro: só com "Efeitos de transparência" ligado no Windows e com a janela fora das capturas.
+        if (TransparencyEnabled() && Native.ExcludeFromCapture(hwnd))
+        {
+            Island.Background = _tint;
+            _glassTick.Tick += (_, _) => RefreshGlass(hwnd);
+            _glassTick.Start();
+        }
+        else Island.Background = Brushes.Black;
     }
 
     void Island_MouseEnter(object sender, MouseEventArgs e)
@@ -221,6 +233,7 @@ public partial class IslandWindow : Window
         Island.Height = Lerp(CompactH, _openH, p);
         double r = Lerp(CompactR, OpenR, p);
         Island.CornerRadius = new CornerRadius(0, 0, r, r);
+        Glass.Clip = NotchShape((Width - Island.Width) / 2, Island.Width, Island.Height, r);
         CompactContent.Opacity = Math.Clamp(1 - p * 2, 0, 1);
         OpenContent.Opacity = Math.Clamp(p * 2 - 1, 0, 1);
         // Fechada, o conteúdo aberto (progresso, timer, CPU) não é desenhado: cada quadro redesenha a
@@ -229,4 +242,48 @@ public partial class IslandWindow : Window
     }
 
     static double Lerp(double a, double b, double t) => a + (b - a) * t;
+
+    // ---- vidro
+
+    void RefreshGlass(IntPtr hwnd)
+    {
+        if (!IsVisible) return;   // escondida em tela cheia: nada para mostrar
+        var r = Native.WindowRect(hwnd);
+        if (_backdrop.Capture(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) && Backdrop.Source != _backdrop.Bitmap)
+            Backdrop.Source = _backdrop.Bitmap;
+
+        // Película adaptativa, como o vidro do iPhone: fundo claro atrás da ilha pede película mais escura
+        // para o texto claro continuar legível (42% sobre preto, 87% sobre branco), com transição suave.
+        double s = VisualTreeHelper.GetDpi(this).DpiScaleX / ScreenBackdrop.Scale;
+        double light = _backdrop.Luminance((int)((Width - Island.ActualWidth) / 2 * s), 0, (int)(Island.ActualWidth * s), (int)(Island.ActualHeight * s));
+        _tintAlpha += (0.42 + 0.45 * light - _tintAlpha) * 0.35;
+        _tint.Color = Color.FromArgb((byte)(255 * _tintAlpha), 0, 0, 0);
+    }
+
+    readonly SolidColorBrush _tint = new(Color.FromArgb(0x66, 0, 0, 0));
+    double _tintAlpha = 0.4;
+
+    static bool TransparencyEnabled()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return key?.GetValue("EnableTransparency") is not int value || value != 0;
+    }
+
+    // Retângulo com os cantos de baixo arredondados, como o Border da ilha, em coordenadas da janela.
+    static Geometry NotchShape(double x, double w, double h, double r)
+    {
+        r = Math.Max(0, Math.Min(r, Math.Min(w / 2, h)));
+        var shape = new StreamGeometry();
+        using (var c = shape.Open())
+        {
+            c.BeginFigure(new Point(x, 0), true, true);
+            c.LineTo(new Point(x + w, 0), false, false);
+            c.LineTo(new Point(x + w, h - r), false, false);
+            c.ArcTo(new Point(x + w - r, h), new Size(r, r), 0, false, SweepDirection.Clockwise, false, false);
+            c.LineTo(new Point(x + r, h), false, false);
+            c.ArcTo(new Point(x, h - r), new Size(r, r), 0, false, SweepDirection.Clockwise, false, false);
+        }
+        shape.Freeze();
+        return shape;
+    }
 }

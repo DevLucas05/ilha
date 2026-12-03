@@ -11,6 +11,22 @@ static class Native
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+
+    /// <summary>
+    /// Fora de prints e do compartilhamento de tela (WDA_EXCLUDEFROMCAPTURE, Windows 10 2004+): sem isso o
+    /// vidro copiaria a própria ilha. false se o Windows não aceitou.
+    /// </summary>
+    public static bool ExcludeFromCapture(IntPtr hwnd) => SetWindowDisplayAffinity(hwnd, 0x11);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WinRect { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out WinRect rect);
+
+    /// <summary>Retângulo da janela em pixels físicos da tela.</summary>
+    public static WinRect WindowRect(IntPtr hwnd) { GetWindowRect(hwnd, out var r); return r; }
+
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
     /// <summary>Move a janela num passo só (pixels físicos), sem mudar tamanho, ordem nem foco.</summary>

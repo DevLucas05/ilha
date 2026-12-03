@@ -29,13 +29,35 @@
         </Style>
     </Window.Resources>
     <!-- Fora do entalhe os pixels são 100% transparentes: o Windows manda o clique para a janela de trás. -->
-    <Border x:Name="Island" Background="Black" HorizontalAlignment="Center" VerticalAlignment="Top"
-            MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
-            MouseLeftButtonDown="Island_MouseLeftButtonDown" MouseMove="Island_MouseMove"
-            MouseLeftButtonUp="Island_MouseLeftButtonUp" LostMouseCapture="Island_LostMouseCapture">
-        <Grid ClipToBounds="True">
-            <ContentControl x:Name="CompactContent" Margin="12,0" Focusable="False"/>
-            <StackPanel x:Name="OpenContent" VerticalAlignment="Top" Margin="22,16,22,0"/>
+    <Grid>
+        <!-- Vidro, camada 1: a tela atrás da janela, desfocada, recortada no formato da ilha (Clip em ApplyOpenness).
+             O recorte fica no Grid de fora para cortar depois do desfoque, senão a borda vaza borrada. -->
+        <Grid x:Name="Glass" IsHitTestVisible="False">
+            <Image x:Name="Backdrop" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality">
+                <Image.Effect>
+                    <BlurEffect Radius="12" KernelType="Gaussian" RenderingBias="Performance"/>
+                </Image.Effect>
+            </Image>
         </Grid>
-    </Border>
+        <!-- Camada 2: película escura translúcida (texto claro legível sobre fundo claro).
+             Camada 3: brilho nas bordas, como o inset branco do liquid glass; sem borda em cima, colada no topo. -->
+        <Border x:Name="Island" Background="#66000000" BorderThickness="1,0,1,1"
+                HorizontalAlignment="Center" VerticalAlignment="Top"
+                MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
+                MouseLeftButtonDown="Island_MouseLeftButtonDown" MouseMove="Island_MouseMove"
+                MouseLeftButtonUp="Island_MouseLeftButtonUp" LostMouseCapture="Island_LostMouseCapture">
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#80FFFFFF" Offset="0"/>
+                    <GradientStop Color="#1AFFFFFF" Offset="0.45"/>
+                    <GradientStop Color="#1AFFFFFF" Offset="0.55"/>
+                    <GradientStop Color="#66FFFFFF" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.BorderBrush>
+            <Grid ClipToBounds="True">
+                <ContentControl x:Name="CompactContent" Margin="12,0" Focusable="False"/>
+                <StackPanel x:Name="OpenContent" VerticalAlignment="Top" Margin="22,16,22,0"/>
+            </Grid>
+        </Border>
+    </Grid>
 </Window>
