@@ -13,7 +13,7 @@ sealed class AppearanceModule : IIslandModule
     static readonly (string Name, string Family)[] Fonts =
         [("Padrão", "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
-    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating;
+    readonly Button _glass, _solid, _followWindows, _always, _notch, _floating, _auraOn, _auraOff;
     readonly List<(Button Button, string Family)> _fonts = [];
 
     public FrameworkElement CompactView { get; } = new Grid();
@@ -68,6 +68,10 @@ sealed class AppearanceModule : IIslandModule
         _always = Chip("Sempre", () => Settings.AlwaysAnimate = true);
         AddRow("Animações", new WrapPanel { Children = { _followWindows, _always } });
 
+        _auraOn = Chip("Pulsa com o som", () => Settings.Aura = true);
+        _auraOff = Chip("Desligada", () => Settings.Aura = false);
+        AddRow("Aura", new WrapPanel { Children = { _auraOn, _auraOff } });
+
         var more = Chip("Mais opções…", SettingsWindow.ShowOrFocus);
         var reset = Chip("Restaurar padrão", Settings.ResetAppearance);
         AddRow("", new WrapPanel { Children = { more, reset } });
@@ -93,6 +97,8 @@ sealed class AppearanceModule : IIslandModule
         Light(_solid, solid);
         Light(_notch, !Settings.Floating);
         Light(_floating, Settings.Floating);
+        Light(_auraOn, Settings.Aura);
+        Light(_auraOff, !Settings.Aura);
         Light(_followWindows, !Settings.AlwaysAnimate);
         Light(_always, Settings.AlwaysAnimate);
         foreach (var (button, family) in _fonts) Light(button, family == font);

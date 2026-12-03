@@ -104,6 +104,8 @@ public partial class IslandWindow : Window
         ShowPage(_pages[0]);
         _deferred.Tick += (_, _) => { _deferred.Stop(); OnModuleChanged(); };
         ((Grid)Island.Child).Children.Insert(0, _handleBar);   // a alça, por baixo do conteúdo
+        ((Grid)Island.Child).Children.Insert(0, _aura);
+        _auraTick.Tick += (_, _) => AuraFrame();
         WireFileDrop();
         UpdateStatus();
         HandleAlert.Freeze();
@@ -366,6 +368,8 @@ public partial class IslandWindow : Window
         _solidBackground = Settings.SolidBackground;
         // Flutuante: solta do topo, borda de brilho em volta toda; entalhe: colado, sem borda em cima.
         _floating = Settings.Floating;
+        _auraOn = Settings.Aura;
+        if (_auraOn) _auraTick.Start(); else { _auraTick.Stop(); _aura.Opacity = 0; }
         if (_tabButtons.Count > 0) ApplyTabs();
         Island.Margin = new Thickness(0, _floating ? FloatGap : 0, 0, 0);
         Island.BorderThickness = _floating ? new Thickness(1) : new Thickness(1, 0, 1, 1);
@@ -693,6 +697,27 @@ public partial class IslandWindow : Window
         if (CursorOnIsland() && !_open) _openDelay.Start();   // descansou nela: segue como um hover normal
     }
 
+    // Aura (Aparência): a borda acende com o som que está tocando (pico da saída padrão, sem pacote), na cor de destaque.
+    // Por dentro da borda: brilho por fora teria pixels semitransparentes em volta, e eles bloqueariam cliques.
+    readonly Border _aura = new() { BorderThickness = new Thickness(1.5), BorderBrush = Ui.Accent, Opacity = 0, IsHitTestVisible = false };
+    readonly DispatcherTimer _auraTick = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    CoreAudio.IAudioMeterInformation? _meter;
+    double _auraLevel;
+    int _auraFrames;
+    bool _auraOn;
+
+    void AuraFrame()
+    {
+        // A saída padrão muda (fone conectado): pega o medidor de novo a cada 3 s.
+        if (_meter == null || ++_auraFrames % 90 == 0) _meter = CoreAudio.DefaultMeter();
+        float peak = 0;
+        try { _meter?.GetPeakValue(out peak); }
+        catch (System.Runtime.InteropServices.COMException) { _meter = null; }
+        _auraLevel = peak > _auraLevel ? peak : _auraLevel * 0.86;   // sobe na hora, desce devagar
+        double target = Tucked || !IsVisible ? 0 : Math.Min(1, _auraLevel * 1.5);
+        if (Math.Abs(_aura.Opacity - target) > 0.01) _aura.Opacity = target;
+    }
+
     // Transparência quando ociosa (Configurações): nada acontecendo e o mouse longe por 5 s, a compacta vai a 35%;
     // hover ou atividade nova trazem de volta na hora.
     bool _faded;
@@ -801,7 +826,7 @@ public partial class IslandWindow : Window
         Island.Height = Lerp(Lerp(CompactH, _openH, p), HandleH, t);
         double r = Lerp(Lerp(_floating ? CompactH / 2 : CompactR, OpenR, p), HandleH / 2, t);
         double x = (BaseWidth - Island.Width) / 2;
-        Island.CornerRadius = _floating ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
+        Island.CornerRadius = _aura.CornerRadius = _floating ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
         Glass.Clip = _floating
             ? new RectangleGeometry(new Rect(x, FloatGap, Island.Width, Island.Height), r, r)
             : NotchShape(x, Island.Width, Island.Height, r);

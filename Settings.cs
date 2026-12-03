@@ -46,7 +46,10 @@ static class Settings
     /// <summary>Forma flutuante (pílula solta do topo, cantos todos redondos) em vez do entalhe.</summary>
     public static bool Floating { get => Get("Floating", 0) == 1; set => Set("Floating", value ? 1 : 0); }
 
-    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating"];
+    /// <summary>Aura: a borda da ilha acende com o som que está tocando (ligada por padrão).</summary>
+    public static bool Aura { get => Get("Aura", 1) == 1; set => Set("Aura", value ? 1 : 0); }
+
+    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating", "Aura"];
 
     public static void ResetAppearance()
     {
