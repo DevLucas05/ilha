@@ -211,7 +211,7 @@ sealed class TimerModule : IIslandModule
         // Anel: quanto falta (contagem) ou os segundos do minuto (cronômetro).
         double fraction = _mode == Mode.Stopwatch ? counted.TotalSeconds % 60 / 60
             : _length > TimeSpan.Zero ? Math.Clamp(left / _length, 0, 1) : 0;
-        _ring.Data = Arc(_state == State.Done ? 1 : fraction);
+        _ring.Data = Ui.Arc(_state == State.Done ? 1 : fraction, 16, 2);
         _pauseResume.Content = _state == State.Paused ? PlayGlyph : PauseGlyph;
         _addMinute.Visibility = _mode == Mode.Stopwatch ? Visibility.Collapsed : Visibility.Visible;
         _idleButtons.Visibility = _idleExtras.Visibility = _state == State.Idle ? Visibility.Visible : Visibility.Collapsed;
@@ -236,16 +236,5 @@ sealed class TimerModule : IIslandModule
         _state = State.Done;
         _tick.Stop();
         _doneTimeout.Start();
-    }
-
-    // Arco de 16×16 a partir do topo, no sentido horário; fração de 0 a 1.
-    static Geometry Arc(double fraction)
-    {
-        if (fraction >= 0.999) return new EllipseGeometry(new Point(8, 8), 7, 7);
-        if (fraction <= 0.001) return Geometry.Empty;
-        double a = fraction * 2 * Math.PI;
-        var end = new Point(8 + 7 * Math.Sin(a), 8 - 7 * Math.Cos(a));
-        var figure = new PathFigure { StartPoint = new Point(8, 1), Segments = { new ArcSegment(end, new Size(7, 7), 0, fraction > 0.5, SweepDirection.Clockwise, true) } };
-        return new PathGeometry { Figures = { figure } };
     }
 }

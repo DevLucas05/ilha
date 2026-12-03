@@ -23,7 +23,10 @@ sealed class MusicModule : IIslandModule
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly SolidColorBrush _accent = new(Color.FromRgb(0xED, 0xED, 0xED));
-    readonly Border _smallCover = Cover(20, 5), _bigCover = Cover(56, 10);
+    // Compacta: a capa vira um vinil (redondo, girando enquanto toca) com o anel de progresso em volta.
+    readonly Border _smallCover = Cover(18, 9), _bigCover = Cover(56, 10);
+    readonly RotateTransform _spin = new();
+    readonly System.Windows.Shapes.Path _vinylRing = new() { StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
     readonly ScaleTransform[] _bars = new ScaleTransform[4];
     readonly TextBlock _title = Ui.Label(15, Ui.Text, FontWeights.SemiBold), _artist = Ui.Label(13, Ui.Dim);
     readonly TextBlock _elapsed = Ui.Label(11, Ui.Dim), _remaining = Ui.Label(11, Ui.Dim);
@@ -66,8 +69,15 @@ sealed class MusicModule : IIslandModule
                 Fill = _accent, RenderTransform = _bars[i], RenderTransformOrigin = new Point(0.5, 0.5),
             });
         }
-        _smallCover.HorizontalAlignment = HorizontalAlignment.Left;
-        CompactView = new Grid { Children = { _smallCover, wave } };
+        _smallCover.RenderTransform = _spin;
+        _smallCover.RenderTransformOrigin = new Point(0.5, 0.5);
+        _vinylRing.Stroke = _accent;
+        var vinyl = new Grid
+        {
+            Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+            Children = { new System.Windows.Shapes.Ellipse { Stroke = Ui.Track, StrokeThickness = 2 }, _vinylRing, _smallCover },
+        };
+        CompactView = new Grid { Children = { vinyl, wave } };
 
         // Aberta: capa + título/artista, progresso com tempos, e os botões.
         var head = new DockPanel { Children = { _bigCover, new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist } } } };
@@ -256,6 +266,7 @@ sealed class MusicModule : IIslandModule
         var at = Interpolate(_pos, _posAt, DateTimeOffset.Now, _playing, _end) - _start;
         at = TimeSpan.FromTicks(Math.Clamp(at.Ticks, 0, length.Ticks));
         _progress.Value = at / length;
+        _vinylRing.Data = Ui.Arc(at / length, 24, 2);
         _elapsed.Text = Ui.Clock(at);
         _remaining.Text = "-" + Ui.Clock(length - at);
     }
@@ -274,6 +285,12 @@ sealed class MusicModule : IIslandModule
             if (_waveTick.IsEnabled) return;
             try { _meter ??= CoreAudio.DefaultMeter(); }
             catch (Exception) { _meter = null; }
+            if (!_spin.HasAnimatedProperties)
+            {
+                var spin = new DoubleAnimation(_spin.Angle, _spin.Angle + 360, TimeSpan.FromSeconds(8)) { RepeatBehavior = RepeatBehavior.Forever };
+                Timeline.SetDesiredFrameRate(spin, 30);
+                _spin.BeginAnimation(RotateTransform.AngleProperty, spin);
+            }
             _waveTick.Tick -= WaveFrame;
             _waveTick.Tick += WaveFrame;
             _waveTick.Start();
@@ -281,6 +298,9 @@ sealed class MusicModule : IIslandModule
         }
         _waveTick.Stop();
         foreach (var bar in _bars) bar.ScaleY = on ? 0.6 : 0.3;
+        double angle = _spin.Angle;   // pausou: o disco para onde estava
+        _spin.BeginAnimation(RotateTransform.AngleProperty, null);
+        _spin.Angle = angle % 360;
     }
 
     void WaveFrame(object? sender, EventArgs e)

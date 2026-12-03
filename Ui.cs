@@ -76,6 +76,18 @@ static class Ui
         VerticalAlignment = VerticalAlignment.Center,
     };
 
+    /// <summary>Arco de anel de progresso num quadrado de lado <paramref name="size"/>, do topo no sentido horário (fração 0 a 1).</summary>
+    public static Geometry Arc(double fraction, double size, double thickness)
+    {
+        double r = (size - thickness) / 2, c = size / 2;
+        if (fraction >= 0.999) return new EllipseGeometry(new Point(c, c), r, r);
+        if (fraction <= 0.001) return Geometry.Empty;
+        double a = fraction * 2 * Math.PI;
+        var end = new Point(c + r * Math.Sin(a), c - r * Math.Cos(a));
+        var figure = new PathFigure { StartPoint = new Point(c, c - r), Segments = { new ArcSegment(end, new Size(r, r), 0, fraction > 0.5, SweepDirection.Clockwise, true) } };
+        return new PathGeometry { Figures = { figure } };
+    }
+
     /// <summary>"4:32" ou "1:02:03".</summary>
     public static string Clock(TimeSpan t) => t.ToString(t.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
 
