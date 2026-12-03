@@ -283,8 +283,10 @@ public partial class IslandWindow : Window
         // Ctrl+Alt+O abre e trava a ilha (ou fecha, se já travada), como no Atoll; ocupado por outro app, fica sem.
         HwndSource.FromHwnd(hwnd).AddHook(WndProc);
         Native.RegisterCtrlAltHotKey(hwnd, HotKeyOpen, 'O');
+        // Fora das capturas sempre: os prints das ações rápidas não pegam a ilha, com vidro ou sem.
         // Vidro: só com "Efeitos de transparência" ligado no Windows e com a janela fora das capturas.
-        if (TransparencyEnabled() && Native.ExcludeFromCapture(hwnd))
+        bool excluded = Native.ExcludeFromCapture(hwnd);
+        if (TransparencyEnabled() && excluded)
         {
             Island.Background = _tint;
             WatchLightGraphics();
