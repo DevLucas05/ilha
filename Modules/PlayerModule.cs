@@ -12,9 +12,9 @@ using Windows.Storage.Streams;
 namespace Ilha;
 
 /// <summary>
-/// Aba "Player", o player próprio da ilha, como no Atoll: músicas do computador tocam no player do Windows
-/// (MediaPlayer). Ele entra no controle de mídia do Windows como qualquer player, então capa, barra, pausa e
-/// próxima ficam na aba Início (MusicModule); aqui só se escolhe o que tocar e se para.
+/// Aba "Player", o player próprio da ilha, como no Atoll: sites de música numa janela (PlayerWindow) e músicas do
+/// computador no player do Windows (MediaPlayer). Os dois entram no controle de mídia do Windows como qualquer
+/// player, então capa, barra, pausa e próxima ficam na aba Início (MusicModule); aqui só se escolhe o que tocar.
 /// </summary>
 sealed class PlayerModule : IIslandModule
 {
@@ -35,6 +35,16 @@ sealed class PlayerModule : IIslandModule
 
     public PlayerModule()
     {
+        // Sites: abrem na janela do player (PlayerWindow), com login guardado.
+        var sitesTitle = Ui.Label(12, Ui.Dim);
+        sitesTitle.Text = L.T("Sites de música");
+        var sites = new WrapPanel { Margin = new Thickness(0, 4, 0, 8) };
+        foreach (var (name, url) in new[] { ("YouTube Music", "https://music.youtube.com/"), ("Spotify", "https://open.spotify.com/"), ("Deezer", "https://www.deezer.com/") })
+        {
+            var site = Action(name, () => PlayerWindow.Open(url));
+            site.ToolTip = L.T("Abre numa janela; minimizar continua tocando, fechar para");
+            sites.Children.Add(site);
+        }
         var title = Ui.Label(12, Ui.Dim);
         title.Text = L.T("Músicas do computador");
         var open = Action(L.T("Abrir músicas…"), Pick);
@@ -44,7 +54,7 @@ sealed class PlayerModule : IIslandModule
         ExpandedView = new StackPanel
         {
             Margin = new Thickness(0, 0, 0, 8),
-            Children = { title, new WrapPanel { Margin = new Thickness(0, 4, 0, 2), Children = { open, _stop } }, _status },
+            Children = { sitesTitle, sites, title, new WrapPanel { Margin = new Thickness(0, 4, 0, 2), Children = { open, _stop } }, _status },
         };
         Show();
     }

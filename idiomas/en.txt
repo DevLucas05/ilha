@@ -346,3 +346,6 @@ Músicas	Music
 Nenhum desses arquivos toca no Windows.	None of these files play in Windows.
 Não deu para tocar: {0}	Couldn't play: {0}
 Tocam no player do Windows; capa e controles ficam na aba Início.	They play in the Windows player; cover and controls are on the Home tab.
+Sites de música	Music sites
+Abre numa janela; minimizar continua tocando, fechar para	Opens in a window; minimizing keeps playing, closing stops
+O WebView2 do Windows não abriu: {0}	Windows' WebView2 didn't open: {0}

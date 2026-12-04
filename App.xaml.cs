@@ -56,6 +56,12 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Site no player (aba Player), no mudo: título, DRM e sessão no controle de mídia. Ilha.exe --web-probe saida.txt url [args do Edge]
+        if (e.Args is ["--web-probe", var probeOut, var probeUrl, .. var edgeArgs])
+        {
+            PlayerWindow.Probe(probeOut, probeUrl, string.Join(" ", edgeArgs));
+            return;
+        }
         // Teste visual: a ilha fica fora das capturas de tela (vidro), então desenha a si mesma num PNG e fecha.
         // Ilha.exe --render saida.png [--page Claude] [--play a.mp3 b.mp3 (no mudo, até o fim)]; ignora a trava de instância única.
         if (Array.IndexOf(e.Args, "--render") is var r and >= 0)
