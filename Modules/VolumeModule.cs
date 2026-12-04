@@ -51,6 +51,7 @@ sealed class VolumeModule : IIslandModule, CoreAudio.IAudioEndpointVolumeCallbac
     // Saída de áudio padrão (eRender, eMultimedia); refeito quando ela muda (fone conectado etc.).
     void BindDefaultDevice()
     {
+        CoreAudio.DefaultChanged();   // o pico (aura, brilho, onda) passa a ler a saída nova
         try { _endpoint?.UnregisterControlChangeNotify(this); } catch (COMException) { }
         _endpoint = null;
         if (_devices.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return;   // sem saída de áudio
@@ -177,8 +178,8 @@ static class CoreAudio
     }
 
     // Um leitor só do pico para a aura, o brilho, o personagem e a ondinha da música (cada um pede 30 vezes por
-    // segundo): a menos de 25 ms da última leitura devolve a mesma. A saída padrão muda (fone conectado), então
-    // pega o medidor de novo a cada 3 s.
+    // segundo): a menos de 25 ms da última leitura devolve a mesma. O medidor é pego de novo quando a saída padrão
+    // muda (DefaultChanged, pelo aviso que o VolumeModule recebe do Windows) ou falha; sem saída, tenta a cada 3 s.
     // ponytail: na thread da UI como o resto do CoreAudio; thread própria se o Audiosrv voltar a travar a ilha
     static IAudioMeterInformation? _meter;
     static long _peakAt, _meterAt;
@@ -190,7 +191,7 @@ static class CoreAudio
         long now = Environment.TickCount64;
         if (now - _peakAt < 25) return _peak;
         _peakAt = now;
-        if (now - _meterAt > 3000)
+        if (_meter == null && now - _meterAt > 3000)
         {
             _meterAt = now;
             try { _meter = DefaultMeter(); }
@@ -199,6 +200,9 @@ static class CoreAudio
         if (_meter == null || _meter.GetPeakValue(out _peak) != 0) { _peak = 0; _meter = null; }
         return _peak;
     }
+
+    /// <summary>A saída padrão mudou (fone conectado): o próximo Peak pega o medidor dela.</summary>
+    public static void DefaultChanged() => (_meter, _meterAt) = (null, 0);
 
     // ---- sessões de áudio por programa (audiopolicy.h): mixer por app e volume do player
 

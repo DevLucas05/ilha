@@ -739,7 +739,13 @@ public partial class IslandWindow : Window
         if (Math.Abs(_aura.Opacity - target) > 0.01) _aura.Opacity = target;
         GlowFrame(Math.Min(1, _auraLevel * 1.5));
         if (_petOn && IsVisible) { var c = Forms.Cursor.Position; _pet.Frame(_auraLevel, new Point(c.X, c.Y), Native.IdleMilliseconds(), Ui.Motion, _urgent); }
+        // Sem som, fechada e sem personagem: 10 quadros por segundo bastam (o brilho respira devagar e a aura está
+        // apagada). Cada quadro redesenha a janela transparente inteira; o som ou a abertura voltam a 30 na hora.
+        var next = _auraLevel < 0.02 && !_open && !_petOn ? AuraIdle : AuraFast;
+        if (_auraTick.Interval != next) _auraTick.Interval = next;
     }
+
+    static readonly TimeSpan AuraFast = TimeSpan.FromMilliseconds(33), AuraIdle = TimeSpan.FromMilliseconds(100);
 
     // Brilho (Aparência), à moda do "aura" (Core Glow) e do "Glow" do 21st.dev: um núcleo de luz em gradiente radial,
     // a cor de destaque clareada no meio e pura em volta, subindo do pé da ilha. Respira devagar, passeia de um lado
@@ -750,7 +756,6 @@ public partial class IslandWindow : Window
     readonly System.Diagnostics.Stopwatch _glowClock = System.Diagnostics.Stopwatch.StartNew();
     Color _glowColor;
     double _glowX = 0.5;
-    long _glowFrames;
     bool _glowOn;
 
     void GlowFrame(double level)
@@ -758,8 +763,6 @@ public partial class IslandWindow : Window
         if (!_glowOn || Tucked || !IsVisible) { if (_glow.Opacity != 0) _glow.Opacity = 0; return; }
         var accent = Ui.Accent.Color;
         if (accent != _glowColor) { _glowColor = accent; _glowLight.GradientStops = GlowStops(accent); }
-        // Parado, sem som e fechada: 15 quadros por segundo bastam para respirar devagar.
-        if (Ui.Motion && ++_glowFrames % 2 == 1 && level < 0.02 && !_open) return;
         double t = Ui.Motion ? _glowClock.Elapsed.TotalSeconds : 0, breathe = 0.5 + 0.5 * Math.Sin(t * 2 * Math.PI / 4.5);
         double x = 0.5 + 0.12 * Math.Sin(t * 2 * Math.PI / 9);
         if (_open && Island.IsMouseOver) x = Math.Clamp(Mouse.GetPosition(Island).X / Math.Max(1, Island.ActualWidth), 0.1, 0.9);
