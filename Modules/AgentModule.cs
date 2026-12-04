@@ -39,9 +39,6 @@ sealed class AgentModule : IIslandModule
         "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "", "--system-prompt", L.T(SystemPrompt),   // em inglês, pede a resposta em inglês
     ];
 
-    static readonly Brush Working = Freeze(new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF)));
-    static readonly Brush Done = Freeze(new SolidColorBrush(Color.FromRgb(0x30, 0xD1, 0x58)));
-
     readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromMinutes(10) };
     readonly DispatcherTimer _doneHighlight = new() { Interval = TimeSpan.FromSeconds(30) };
@@ -88,7 +85,7 @@ sealed class AgentModule : IIslandModule
         };
     }
 
-    static readonly Brush ClaudeOrange = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x57)));
+    static readonly Brush ClaudeOrange = Ui.Frozen(new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x57)));
 
     static AgentModule()
     {
@@ -139,8 +136,6 @@ sealed class AgentModule : IIslandModule
         Application.Current.Exit += (_, _) => Kill();
     }
 
-    static T Freeze<T>(T f) where T : Freezable { f.Freeze(); return f; }
-
     // A ilha pega o teclado, o cursor vai para o campo e o Windows abre o ditado ali (o mesmo do Win+H em qualquer app).
     // Peculiaridade: o ditado do Windows 11 depende do "Reconhecimento de fala online"; desligado, ele não abre e não
     // avisa nada, então a ilha diz onde ligar (a configuração é de privacidade do usuário: a ilha não muda).
@@ -178,7 +173,7 @@ sealed class AgentModule : IIslandModule
     // Sem retrocesso (tempo linear): a resposta vem do modelo, que uma página lida pode manipular; "[[[[…" sem "]"
     // fazia a regex comum gastar tempo quadrático a cada pedaço recebido e travava a ilha.
     static readonly Regex Link = new(@"\[([^\]]+)\]\((https?://[^)\s]+)\)", RegexOptions.NonBacktracking);
-    static readonly Brush LinkColor = Freeze(new SolidColorBrush(Color.FromRgb(0x8C, 0xC4, 0xFF)));
+    static readonly Brush LinkColor = Ui.Frozen(new SolidColorBrush(Color.FromRgb(0x8C, 0xC4, 0xFF)));
 
     static void Render(TextBlock target, string markdown)
     {
@@ -316,7 +311,7 @@ sealed class AgentModule : IIslandModule
     {
         _busy = busy;
         SetStatus(status);
-        _compactDot.Fill = busy ? Working : Done;
+        _compactDot.Fill = busy ? Ui.Blue : Ui.Green;
         _compactText.Text = busy ? L.T("Claude respondendo…") : L.T("Claude respondeu");
         Changed?.Invoke();
     }

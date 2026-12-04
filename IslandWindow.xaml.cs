@@ -38,7 +38,6 @@ public partial class IslandWindow : Window
     double Tuck => (double)GetValue(TuckProperty);
     const double HandleW = 70, HandleH = 6, FloatGap = 8;
     bool _floating;
-    static readonly Brush HandleAlert = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
     readonly Border _handleBar = new() { Background = Ui.Dim, Opacity = 0, IsHitTestVisible = false };
 
     /// <summary>Virou alça: para quem pergunta se dá para mostrar algo (pedido de permissão do Claude), conta como escondida.</summary>
@@ -104,7 +103,6 @@ public partial class IslandWindow : Window
         _auraTick.Tick += (_, _) => AuraFrame();
         WireFileDrop();
         UpdateStatus();
-        HandleAlert.Freeze();
         OnModuleChanged();
         RestorePosition();
         ApplySettings();
@@ -155,7 +153,7 @@ public partial class IslandWindow : Window
         if (shown != _chosen) _chosen = null;
         // Alça: fica laranja quando há algo urgente (Claude esperando, fim do timer).
         _urgent = (_active.FirstOrDefault()?.Priority ?? 0) >= 85;
-        _handleBar.Background = _urgent ? HandleAlert : Ui.Dim;
+        _handleBar.Background = _urgent ? Ui.Orange : Ui.Dim;
         // Digitando: a compacta não troca de assunto (só alerta ≥ 90 passa, como o pedido de permissão do Claude);
         // a troca espera o teclado parar.
         if (shown != _shown && _shown is { Priority: > 0 } && (shown?.Priority ?? 0) < 90 && Typing())

@@ -14,7 +14,7 @@ namespace Ilha;
 /// </summary>
 sealed class RegionPicker : Window
 {
-    static readonly Brush Shade = Freeze(new SolidColorBrush(Color.FromArgb(0x88, 0, 0, 0)));
+    static readonly Brush Shade = Ui.Frozen(new SolidColorBrush(Color.FromArgb(0x88, 0, 0, 0)));
 
     readonly BitmapSource _shot;
     readonly bool _colorMode;
@@ -87,8 +87,6 @@ sealed class RegionPicker : Window
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Finish(null); };
         Deactivated += (_, _) => Finish(null);
     }
-
-    static T Freeze<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     void Moved(Point p)
     {

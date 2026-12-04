@@ -18,7 +18,7 @@ sealed class ClaudeModule : IIslandModule
     static readonly string Dir = System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "claude");
     static readonly TimeSpan DoneHighlight = TimeSpan.FromSeconds(30), Stale = TimeSpan.FromHours(12), CodexStale = TimeSpan.FromMinutes(10);
-    static readonly Brush Waiting = Frozen(0xFF, 0x9F, 0x0A), Working = Frozen(0x0A, 0x84, 0xFF), Done = Frozen(0x30, 0xD1, 0x58);
+    static readonly Brush Waiting = Ui.Orange, Working = Ui.Blue, Done = Ui.Green;
 
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly Ellipse _compactDot = Dot();
@@ -199,13 +199,6 @@ sealed class ClaudeModule : IIslandModule
             catch (IOException) { /* o hook está escrevendo agora: lê no próximo segundo */ }
         }
         return list.OrderBy(s => s.Project).ToList();
-    }
-
-    static Brush Frozen(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
     }
 
     static Ellipse Dot(Brush? color = null) =>

@@ -20,13 +20,12 @@ sealed class TimerModule : IIslandModule
     enum State { Idle, Running, Paused, Done }
     const string TimerGlyph = "", CancelGlyph = "";
     static readonly TimeSpan Focus = TimeSpan.FromMinutes(25), Break = TimeSpan.FromMinutes(5);
-    static readonly Brush Orange = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)));
 
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly DispatcherTimer _doneTimeout = new() { Interval = TimeSpan.FromMinutes(1) };
     readonly DispatcherTimer _flash = new() { Interval = TimeSpan.FromSeconds(5) };
     readonly TextBlock _compactText = Ui.Label(13, Ui.Text, FontWeights.SemiBold);
-    readonly Path _ring = new() { Stroke = Orange, StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+    readonly Path _ring = new() { Stroke = Ui.Orange,StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
     readonly TextBlock _label = Ui.Label(15, Ui.Text, FontWeights.SemiBold);
     readonly StackPanel _idleButtons, _runningButtons, _doneButtons, _idleExtras;
     readonly Button _pauseResume, _addMinute;
@@ -66,7 +65,7 @@ sealed class TimerModule : IIslandModule
     public TimerModule()
     {
         var ringTrack = new Ellipse { Width = 16, Height = 16, Stroke = Ui.Track, StrokeThickness = 2 };
-        var glyph = new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 8, Text = TimerGlyph, Foreground = Orange, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var glyph = new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 8, Text = TimerGlyph, Foreground = Ui.Orange,HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var ring = new Grid { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Children = { ringTrack, _ring, glyph } };
         _compactText.Margin = new Thickness(6, 0, 0, 0);
         CompactView = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { ring, _compactText } };
@@ -105,8 +104,6 @@ sealed class TimerModule : IIslandModule
         Refresh();
     }
 
-    static T Freeze<T>(T f) where T : Freezable { f.Freeze(); return f; }
-
     static Button Text(string text, Action onClick) => Ui.Button(text, 12, onClick, text: true);
 
     static StackPanel Buttons(params FrameworkElement[] items)
@@ -133,7 +130,7 @@ sealed class TimerModule : IIslandModule
 
     void StartAlarm()
     {
-        if (NextAt(_alarmTime.Text, DateTime.Now) is not { } at) { _alarmTime.Foreground = Orange; return; }   // horário inválido
+        if (NextAt(_alarmTime.Text, DateTime.Now) is not { } at) { _alarmTime.Foreground = Ui.Orange; return; }   // horário inválido
         _alarmTime.Foreground = Ui.Text;
         _mode = Mode.Alarm;
         Run(at - DateTime.Now);
@@ -213,7 +210,7 @@ sealed class TimerModule : IIslandModule
         _compactText.Text = _state == State.Done ? doneText
             : _flashing && _mode == Mode.Pomodoro ? (_focus ? L.T("Hora do foco") : L.T("Hora da pausa"))
             : _mode == Mode.Pomodoro ? phase : time;
-        _compactText.Foreground = _state == State.Done || _flashing ? Orange : Ui.Text;
+        _compactText.Foreground = _state == State.Done || _flashing ? Ui.Orange : Ui.Text;
         // Anel: quanto falta (contagem) ou os segundos do minuto (cronômetro).
         double fraction = _mode == Mode.Stopwatch ? counted.TotalSeconds % 60 / 60
             : _length > TimeSpan.Zero ? Math.Clamp(left / _length, 0, 1) : 0;

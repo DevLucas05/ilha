@@ -15,7 +15,7 @@ namespace Ilha;
 sealed class MicCameraModule : IIslandModule
 {
     const string Store = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\";
-    static readonly Brush MicColor = Frozen(0xFF, 0x9F, 0x0A), CameraColor = Frozen(0x30, 0xD1, 0x58);
+    static readonly Brush MicColor = Ui.Orange, CameraColor = Ui.Green;
 
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly Ellipse _compactMic = Dot(MicColor), _compactCamera = Dot(CameraColor);
@@ -49,13 +49,6 @@ sealed class MicCameraModule : IIslandModule
         _timer.Tick += (_, _) => Update();
         _timer.Start();
         Update();
-    }
-
-    static Brush Frozen(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
     }
 
     static Ellipse Dot(Brush color) =>

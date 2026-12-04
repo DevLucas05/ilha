@@ -21,7 +21,6 @@ sealed class ClaudePermissionModule : IIslandModule
 {
     static readonly string PipeName = "Ilha.Claude." + Environment.UserName;
     static readonly TimeSpan IslandWait = TimeSpan.FromSeconds(60);
-    static readonly Brush Waiting = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)));
 
     const int MaxLines = 8, CharsPerLine = 42;   // o que cabe na caixa do pedido sem rolar (Cascadia Mono 12 na ilha aberta)
 
@@ -56,7 +55,7 @@ sealed class ClaudePermissionModule : IIslandModule
         CompactView = new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
-            Children = { new Ellipse { Width = 7, Height = 7, Fill = Waiting, VerticalAlignment = VerticalAlignment.Center }, _compactText },
+            Children = { new Ellipse { Width = 7, Height = 7, Fill = Ui.Orange, VerticalAlignment = VerticalAlignment.Center }, _compactText },
         };
         // O pedido inteiro, sem reticências: o que fica escondido não pode ser aprovado por engano.
         _detail.FontFamily = new FontFamily("Cascadia Mono, Consolas");
@@ -89,8 +88,6 @@ sealed class ClaudePermissionModule : IIslandModule
 
     /// <summary>Quantas linhas o texto ocupa na caixa, quebrando as longas.</summary>
     static int Lines(string text) => text.Split('\n').Sum(l => Math.Max(1, (l.Length + CharsPerLine - 1) / CharsPerLine));
-
-    static T Freeze<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     // O que mostrar do pedido: o comando, o arquivo, o endereço ou a busca; senão o JSON (cortado em 2000 = incompleto).
     static (string Text, bool Complete) Detail(string tool, JsonElement input)

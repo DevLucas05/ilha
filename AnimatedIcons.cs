@@ -15,7 +15,7 @@ namespace Ilha;
 abstract class MorphIcon : Viewbox
 {
     protected readonly Canvas Canvas = new() { Width = 40, Height = 40 };
-    protected static readonly IEasingFunction Ease = Frozen(new CubicEase { EasingMode = EasingMode.EaseOut });
+    protected static readonly IEasingFunction Ease = Ui.Frozen(new CubicEase { EasingMode = EasingMode.EaseOut });
 
     protected MorphIcon(double size)
     {
@@ -59,8 +59,6 @@ abstract class MorphIcon : Viewbox
             path.StrokeDashOffset = hidden;
         }
     }
-
-    static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 }
 
 /// <summary>Play ↔ pause: o triângulo cortado ao meio vira as duas barras.</summary>
@@ -231,7 +229,7 @@ sealed class CheckIcon : MorphIcon
 /// <summary>Coração que enche de vermelho e dá um pulo ao favoritar.</summary>
 sealed class HeartIcon : MorphIcon
 {
-    static readonly Color Red = Color.FromRgb(0xEF, 0x44, 0x44);
+    static readonly Color Red = Ui.Red.Color;
     readonly Path _heart;
     readonly SolidColorBrush _fill = new(Colors.Transparent), _stroke;
     readonly ScaleTransform _pop = new(1, 1, 20, 22);
@@ -280,7 +278,7 @@ sealed class BellIcon : MorphIcon
         bell.Children.Add(Stroke("M28 16a8 8 0 00-16 0c0 8-4 10-4 10h24s-4-2-4-10", brush, 2.5));
         bell.Children.Add(Stroke("M17.5 30a3 3 0 005 0", brush, 2.5));
         Canvas.Children.Add(bell);
-        Canvas.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), RenderTransform = _dot, Margin = new Thickness(24.5, 5.5, 0, 0) });
+        Canvas.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = Ui.Red, RenderTransform = _dot, Margin = new Thickness(24.5, 5.5, 0, 0) });
     }
 
     /// <summary>Toca: balança e mostra o pontinho.</summary>

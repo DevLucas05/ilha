@@ -107,12 +107,16 @@ static class Ui
         return element;
     }
 
-    public static Brush Gray(byte v)
-    {
-        var b = new SolidColorBrush(Color.FromRgb(v, v, v));
-        b.Freeze();
-        return b;
-    }
+    public static Brush Gray(byte v) => Frozen(new SolidColorBrush(Color.FromRgb(v, v, v)));
+
+    // Cores de estado, iguais em toda a ilha: laranja = precisa de você/alerta, azul = trabalhando, verde = pronto/câmera,
+    // vermelho = favorito/notificação. Congeladas: não seguem o tema.
+    public static readonly SolidColorBrush Orange = Fixed(0xFF9F0A), Blue = Fixed(0x0A84FF), Green = Fixed(0x30D158), Red = Fixed(0xEF4444);
+
+    static SolidColorBrush Fixed(int rgb) => Frozen(new SolidColorBrush(Rgb(rgb)));
+
+    /// <summary>Congela e devolve o mesmo objeto (pincéis, easings fixos).</summary>
+    public static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     public static TextBlock Label(double size, Brush color, FontWeight? weight = null) => new()
     {
