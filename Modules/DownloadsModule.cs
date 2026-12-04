@@ -44,8 +44,21 @@ sealed class DownloadsModule : IIslandModule
         _doneHighlight.Tick += (_, _) => { _doneHighlight.Stop(); _justDone = null; Show(); };
         if (_folder == null) return;
         _poll.Tick += (_, _) => Scan();
-        _poll.Start();
+        // A pasta só é lida enquanto há download: o Windows avisa quando aparece um parcial (criado ou renomeado,
+        // como o "Unconfirmed 123.crdownload" do Chrome). Varrer os ~400 arquivos a cada segundo pesava à toa.
+        var ui = _poll.Dispatcher;
+        void Wake() => ui.InvokeAsync(() => { if (!_poll.IsEnabled) { _poll.Start(); Scan(); } });
+        _watcher = new FileSystemWatcher(_folder) { NotifyFilter = NotifyFilters.FileName };
+        _watcher.Created += (_, e) => { if (IsPartial(e.Name)) Wake(); };
+        _watcher.Renamed += (_, e) => { if (IsPartial(e.Name)) Wake(); };
+        _watcher.Error += (_, _) => Wake();   // fila do aviso estourou: confere pela varredura
+        _watcher.EnableRaisingEvents = true;
+        _poll.Start();   // download que já estava em andamento ao abrir a ilha
     }
+
+    readonly FileSystemWatcher? _watcher;
+
+    static bool IsPartial(string? name) => Partial.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase);
 
     static string FinalName(string partial) => Path.GetFileNameWithoutExtension(partial);
 
@@ -59,7 +72,7 @@ sealed class DownloadsModule : IIslandModule
         try
         {
             foreach (var file in Directory.EnumerateFiles(_folder!))
-                if (Partial.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+                if (IsPartial(file))
                     now[file] = new FileInfo(file).Length;
         }
         catch (IOException) { return; }
@@ -81,6 +94,7 @@ sealed class DownloadsModule : IIslandModule
             _active[file] = (size, speed);
         }
         if (changed || _active.Count > 0) Show();
+        if (_active.Count == 0) _poll.Stop();   // nada baixando: volta a esperar o aviso da pasta
     }
 
     void Show()
