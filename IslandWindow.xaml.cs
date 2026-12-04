@@ -337,7 +337,7 @@ public partial class IslandWindow : Window
     void FollowFrontApp(string front)
     {
         string owner = PositionOwner(front);
-        if (owner == _frontApp || _pressed || CompositionTarget_Inertia) return;
+        if (owner == _frontApp || _pressed || _inertia) return;
         _frontApp = owner;
         using var key = Registry.CurrentUser.OpenSubKey(owner.Length > 0 ? $@"{SettingsKey}\Positions\{owner}" : SettingsKey)
             ?? Registry.CurrentUser.OpenSubKey(SettingsKey);
@@ -345,7 +345,6 @@ public partial class IslandWindow : Window
             (Left, Top) = (left, top);
     }
 
-    bool CompositionTarget_Inertia => _velocity.Length > 0.02;
 
     static IslandWindow()
     {
@@ -363,7 +362,7 @@ public partial class IslandWindow : Window
     // ponto relativo (mesma fração da largura, mesma distância do topo).
     void FollowCursorScreen()
     {
-        if (!Settings.FollowCursor || _pressed || _open || CompositionTarget_Inertia || _hwnd == IntPtr.Zero) return;
+        if (!Settings.FollowCursor || _pressed || _open || _inertia || _hwnd == IntPtr.Zero) return;
         var cursorScreen = Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds;
         var r = Native.WindowRect(_hwnd);
         int w = r.Right - r.Left;
@@ -470,7 +469,7 @@ public partial class IslandWindow : Window
         _openDelay.Stop();
         _closeDelay.Stop();
         CompositionTarget.Rendering -= InertiaFrame;   // agarrou de novo enquanto deslizava
-        _inertia = false;
+        (_inertia, _velocity) = (false, default);
         (_pressCursor, _pressWindow, _pressed, _dragging) = (CursorDip(), new Point(Left, Top), true, false);
         Island.CaptureMouse();
     }
