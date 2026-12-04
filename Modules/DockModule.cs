@@ -41,28 +41,30 @@ sealed class DockModule : IIslandModule
     }
 
     /// <summary>Põe um app, atalho ou pasta no dock (alfinete da prateleira).</summary>
-    public static void Pin(string path)
+    public static void Pin(string path) =>
+        ChangeExtras(e => { if (e.Contains(path, StringComparer.OrdinalIgnoreCase)) return false; e.Add(path); return true; });
+
+    static void Unpin(string path) =>
+        ChangeExtras(e => e.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)) > 0);
+
+    // Sem conseguir ler o dock.txt não grava (por cima, apagaria o que está lá); erro de disco não derruba a ilha.
+    static void ChangeExtras(Func<List<string>, bool> change)
     {
-        var extras = Extras();
-        if (extras.Contains(path, StringComparer.OrdinalIgnoreCase)) return;
-        extras.Add(path);
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ExtraFile)!);
-        File.WriteAllLines(ExtraFile, extras);
+        if (Extras() is not { } extras || !change(extras)) return;
+        try
+        {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ExtraFile)!);
+            File.WriteAllLines(ExtraFile, extras);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
         ExtrasChanged?.Invoke();
     }
 
-    static void Unpin(string path)
+    // Todas as linhas, mesmo as de um pendrive ou da rede fora agora (só não aparecem); null se não deu para ler.
+    static List<string>? Extras()
     {
-        var extras = Extras();
-        extras.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
-        File.WriteAllLines(ExtraFile, extras);
-        ExtrasChanged?.Invoke();
-    }
-
-    static List<string> Extras()
-    {
-        try { return File.Exists(ExtraFile) ? File.ReadAllLines(ExtraFile).Where(p => File.Exists(p) || Directory.Exists(p)).ToList() : []; }
-        catch (IOException) { return []; }
+        try { return File.Exists(ExtraFile) ? File.ReadAllLines(ExtraFile).Where(p => p.Length > 0).ToList() : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     void Rebuild()
@@ -70,7 +72,8 @@ sealed class DockModule : IIslandModule
         _grid.Children.Clear();
         var pinned = Directory.Exists(Pinned) ? Directory.GetFiles(Pinned, "*.lnk").OrderBy(p => p).ToList() : [];
         foreach (var path in pinned) _grid.Children.Add(Item(path, removable: false));
-        foreach (var path in Extras()) _grid.Children.Add(Item(path, removable: true));
+        foreach (var path in Extras() ?? [])
+            if (File.Exists(path) || Directory.Exists(path)) _grid.Children.Add(Item(path, removable: true));
         Changed?.Invoke();
     }
 

@@ -57,7 +57,7 @@ sealed class ShelfModule : IIslandModule
         var scroll = new ScrollViewer { MaxHeight = 190, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _rows };
         ExpandedView = new StackPanel { Children = { _empty, scroll, _actions, _status } };
         try { if (File.Exists(ListFile)) _items.AddRange(File.ReadAllLines(ListFile).Where(p => File.Exists(p) || Directory.Exists(p))); }
-        catch (IOException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _unread = true; }
         Rebuild();
     }
 
@@ -77,8 +77,11 @@ sealed class ShelfModule : IIslandModule
         Say(L.F("{0} na prateleira. Arraste de volta para qualquer programa.", files.Length));
     }
 
+    bool _unread;   // prateleira.txt não foi lido: gravar por cima apagaria a lista que está lá
+
     void Save()
     {
+        if (_unread) return;
         try
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ListFile)!);
@@ -143,7 +146,7 @@ sealed class ShelfModule : IIslandModule
             if ((e.GetPosition(row) - p).Length < 5) return;
             press = null;
             row.ReleaseMouseCapture();
-            DragDrop.DoDragDrop(row, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy | DragDropEffects.Move);
+            DragDrop.DoDragDrop(row, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy);   // só cópia: mover tirava o original do lugar (e na Lixeira, apagava)
         };
         return row;
     }

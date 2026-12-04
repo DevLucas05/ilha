@@ -165,7 +165,8 @@ sealed class NotificationsModule : IIslandModule
     // Abre o app da notificação pelo AUMID (o mesmo caminho do menu Iniciar).
     static void OpenApp(string aumid)
     {
-        if (aumid.Length == 0 || aumid.Contains('"')) return;
+        // O AUMID vem do app que mandou o aviso: sem espaço, vírgula ou aspas, que o explorer leria como outro argumento.
+        if (aumid.Length == 0 || aumid.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or ',')) return;
         try { Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{aumid}") { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception) { }
     }

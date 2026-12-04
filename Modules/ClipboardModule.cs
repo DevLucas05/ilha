@@ -82,7 +82,8 @@ sealed class ClipboardModule : IIslandModule
     {
         try
         {
-            if (Clipboard.ContainsData("ExcludeClipboardContentFromMonitorProcessing") || !AllowedInHistory()) return;
+            // As três marcas que gerenciadores de senha usam para pedir "não guarde isto".
+            if (Clipboard.ContainsData("ExcludeClipboardContentFromMonitorProcessing") || Clipboard.ContainsData("Clipboard Viewer Ignore") || !AllowedInHistory()) return;
             Item? item = Clipboard.ContainsFileDropList() ? new Item(null, Clipboard.GetFileDropList())
                 : Clipboard.ContainsText() ? new Item(Clipboard.GetText(), null) : null;
             if (item == null || (item.Text != null && item.Text.Trim().Length == 0)) return;
