@@ -8,38 +8,77 @@ using System.Windows.Shapes;
 namespace Ilha;
 
 /// <summary>
-/// Personagem ao lado da ilha compacta, como no Atoll (desenhado em código, sem imagem): os olhos seguem o cursor,
-/// dança quando há som tocando, pisca, dorme quando o PC fica ocioso e muda de emoção a cada clique.
-/// Quem chama é o quadro da aura (IslandWindow), que já lê o pico do som; aqui só se desenha.
+/// Personagem ao lado da ilha compacta, desenhado em código (sem imagem). O jeito lembra o Mochi do coucou, com
+/// desenhos próprios: os olhos seguem o cursor; o mouse em cima arregala os olhos (e, demorando, ele se apaixona);
+/// clicar amassa e ele fica bravo, três cliques rápidos deixam tonto; Claude esperando você (ou o timer acabando)
+/// deixa ele atento, pulando com um "!" (acorda se estiver dormindo). Dança com o som, pisca, dorme com o PC ocioso e,
+/// quando você volta, acorda feliz com um pulinho. Quem chama é o quadro da aura (IslandWindow).
 /// </summary>
 sealed class PetLayer : Canvas
 {
-    public enum Mood { Normal, Happy, Surprised, Love, Angry, Dizzy, Sleeping }
-    static readonly Mood[] ClickMoods = [Mood.Happy, Mood.Surprised, Mood.Love, Mood.Angry, Mood.Dizzy];
-    public const double W = 28, H = 26;
-    const long SleepAfterMs = 60_000;
-    static readonly Point[] EyeAt = [new(10, 15), new(18, 15)];
-    static readonly Brush Heart = Frozen(Color.FromRgb(0xFF, 0x5A, 0x7A));
-    static readonly Brush CatFur = Frozen(Color.FromRgb(0x2B, 0x2B, 0x30));
+    public enum Mood { Normal, Happy, Surprised, Love, Angry, Dizzy, Sleeping, Alert }
 
-    readonly Path _body = new() { StrokeThickness = 1 };
+    internal enum Move { Hop, Float, Shuffle }   // dança: pula, flutua, anda de lado
+
+    /// <summary>
+    /// Um personagem: partes do corpo (unidas), cor, enfeite opcional de outra cor e o jeito de dançar. O rosto é o
+    /// mesmo de todos (olhos em 10,15 e 18,15; boca perto de 14,20); DarkFace = boca e sobrancelhas pretas.
+    /// </summary>
+    internal sealed record Character(string Id, string Name, string[] Body, Color Fill, bool DarkFace,
+        string? Extra = null, Color? ExtraFill = null, Move Dance = Move.Hop, bool Accent = false, bool Shine = false, bool Antenna = false);
+
+    /// <summary>Na ordem da escolha. Id é o que fica salvo (Settings.Pet): Bolinha e Gato mantêm os de antes.</summary>
+    internal static readonly Character[] Characters =
+    [
+        new("Bolinha", "Bolinha", ["M 2,16 A 12,9.5 0 1 0 26,16 A 12,9.5 0 1 0 2,16 Z"], Colors.White, DarkFace: true, Accent: true),
+        new("Gato", "Gato", ["M 2,16 A 12,9.5 0 1 0 26,16 A 12,9.5 0 1 0 2,16 Z", "M 3,12 L 5,2 L 12,8 Z", "M 16,8 L 23,2 L 25,12 Z"],
+            Color.FromRgb(0x2B, 0x2B, 0x30), DarkFace: false),
+        new("Gota", "Gota", ["M 14,1.5 C 17.5,7 23.5,10.5 23.5,16 A 9.5,9.5 0 0 1 4.5,16 C 4.5,10.5 10.5,7 14,1.5 Z"],
+            Color.FromRgb(0x64, 0xD2, 0xFF), DarkFace: true, Shine: true),
+        new("Fantasma", "Fantasminha", ["M 4,25 L 4,13 A 10,10 0 0 1 24,13 L 24,25 Q 20.67,21.5 17.33,25 Q 14,21.5 10.67,25 Q 7.33,21.5 4,25 Z"],
+            Color.FromRgb(0xF2, 0xF2, 0xF7), DarkFace: true, Dance: Move.Float),
+        new("Robo", "Robô", ["M 9,8 L 19,8 A 5,5 0 0 1 24,13 L 24,20 A 5,5 0 0 1 19,25 L 9,25 A 5,5 0 0 1 4,20 L 4,13 A 5,5 0 0 1 9,8 Z", "M 13.2,8.5 L 13.2,4 L 14.8,4 L 14.8,8.5 Z"],
+            Color.FromRgb(0xA1, 0xA1, 0xA6), DarkFace: true, Extra: "M 12,2.8 A 2,2 0 1 0 16,2.8 A 2,2 0 1 0 12,2.8 Z", Antenna: true),
+        new("Caranguejo", "Caranguejo",
+            ["M 4,18 A 10,7 0 1 0 24,18 A 10,7 0 1 0 4,18 Z", "M 1,7.5 A 3,3 0 1 0 7,7.5 A 3,3 0 1 0 1,7.5 Z", "M 21,7.5 A 3,3 0 1 0 27,7.5 A 3,3 0 1 0 21,7.5 Z",
+             "M 4.5,9.5 L 8,13.5 L 9.6,12.4 L 6.2,8.6 Z", "M 23.5,9.5 L 20,13.5 L 18.4,12.4 L 21.8,8.6 Z",
+             "M 6,22 L 2.6,25 L 3.6,25.8 L 7.2,22.8 Z", "M 22,22 L 25.4,25 L 24.4,25.8 L 20.8,22.8 Z"],
+            Color.FromRgb(0xFF, 0x6B, 0x4A), DarkFace: true, Dance: Move.Shuffle),
+        new("Polvo", "Polvo",
+            ["M 4,15 A 10,10 0 0 1 24,15 L 24,19 L 4,19 Z",
+             "M 4,18 L 24,18 L 24.5,20 Q 26,24 22.5,24.5 Q 21.5,21 19.5,22.5 Q 18.5,26 15.5,25 Q 14.5,21.5 12.5,22.5 Q 11.5,26 8.5,25 Q 7.5,21.5 5.5,23.5 Q 2,24 3.5,20 Z"],
+            Color.FromRgb(0xBF, 0x5A, 0xF2), DarkFace: false),
+        new("Broto", "Broto", ["M 6,14 L 22,14 L 20,25 L 8,25 Z", "M 5,12 L 23,12 L 23,15 L 5,15 Z"],
+            Color.FromRgb(0xD9, 0x82, 0x4A), DarkFace: true,
+            Extra: "M 13.4,12 L 13.4,7 L 14.6,7 L 14.6,12 Z M 14,8.5 Q 8,2 4.5,5.5 Q 8.5,10.5 14,8.5 Z M 14,7.5 Q 19,0.5 23.5,3.5 Q 19.5,9 14,7.5 Z",
+            ExtraFill: Color.FromRgb(0x30, 0xD1, 0x58)),
+    ];
+
+    public const double W = 28, H = 26;
+    const long SleepAfterMs = 60_000, ClickMs = 1500, DizzyMs = 3000, TripleClickMs = 1200, LoveAfterMs = 2000;
+    static readonly Point[] EyeAt = [new(10, 15), new(18, 15)];
+    static readonly Brush Heart = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x7A)));
+    static readonly Brush AlertColor = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)));
+
+    readonly Path _body = new() { StrokeThickness = 1 }, _extra = new() { IsHitTestVisible = false };
+    readonly Ellipse _shine = new() { Width = 2.6, Height = 4.2, Fill = Brushes.White, Opacity = 0.55, IsHitTestVisible = false };
     readonly Ellipse[] _whites = [Eye(3.2, 3.6, Brushes.White), Eye(3.2, 3.6, Brushes.White)];
     readonly Ellipse[] _pupils = [Eye(1.8, 1.8, Brushes.Black), Eye(1.8, 1.8, Brushes.Black)];
     readonly Path[] _glyphs = [Glyph(), Glyph()];
     readonly Path _mouth = new() { StrokeThickness = 1.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
     readonly Path _brows = new() { StrokeThickness = 1.3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
     readonly TextBlock _z = new() { Text = "z", FontSize = 9, FontWeight = FontWeights.SemiBold, IsHitTestVisible = false };
+    readonly TextBlock _bang = new() { Text = "!", FontSize = 11, FontWeight = FontWeights.Bold, IsHitTestVisible = false };
     readonly ScaleTransform _squash = new(1, 1, W / 2, H);
     readonly TranslateTransform _hop = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    Mood _mood = (Mood)(-1);
-    Mood _clicked;
-    long _clickedUntil, _nextBlink = 3000, _frame;
-    int _clicks;
-    double _phase;
-    string _kind = "";
-    bool _blinking;
-    Brush _face = Brushes.White;   // boca, sobrancelhas e olhos fechados: claro no gato escuro, escuro na bolinha colorida
+    Character? _character;
+    Mood _mood = (Mood)(-1), _override;
+    long _overrideUntil, _nextBlink = 3000, _frame, _hoverSince = -1;
+    readonly List<long> _clicks = [];
+    double _phase, _squeeze;
+    bool _blinking, _alert;
+    Brush _face = Brushes.White;
 
     static PetLayer()
     {
@@ -47,11 +86,17 @@ sealed class PetLayer : Canvas
         var p = PupilOffset(new Point(10, 15), new Point(200, 15));
         Debug.Assert(p.X > 1 && Math.Abs(p.Y) < 0.01 && p.Length <= 1.5);
         Debug.Assert(PupilOffset(new Point(10, 15), new Point(10, 15)).Length == 0);
-        // Clique vale 2,5 s e acorda; depois, ocioso dorme e mexendo fica normal.
-        Debug.Assert(Pick(100, 2600, Mood.Love, 90_000) == Mood.Love && Pick(3000, 2600, Mood.Love, 90_000) == Mood.Sleeping);
-        Debug.Assert(Pick(3000, 2600, Mood.Love, 500) == Mood.Normal);
+        // Prioridade: o que o clique ou a ilha pediram > atento > mouse em cima (curioso, depois apaixonado) > dormindo > normal.
+        Debug.Assert(Pick(100, 2000, Mood.Dizzy, alert: true, hoverMs: -1, idleMs: 90_000) == Mood.Dizzy);
+        Debug.Assert(Pick(3000, 2000, Mood.Dizzy, alert: true, hoverMs: -1, idleMs: 90_000) == Mood.Alert);   // acorda para avisar
+        Debug.Assert(Pick(3000, 0, Mood.Normal, alert: false, hoverMs: 500, idleMs: 0) == Mood.Surprised);
+        Debug.Assert(Pick(3000, 0, Mood.Normal, alert: false, hoverMs: 2500, idleMs: 0) == Mood.Love);
+        Debug.Assert(Pick(3000, 0, Mood.Normal, alert: false, hoverMs: -1, idleMs: 90_000) == Mood.Sleeping);
+        // Três cliques em 1,2 s: tonto; dois: bravo.
+        Debug.Assert(ClickMood([0, 400]) == Mood.Angry && ClickMood([0, 400, 900]) == Mood.Dizzy && ClickMood([0, 400, 1500]) == Mood.Angry);
         // Sem som fica parado; no alto do pulo sobe 4 px sem achatar; no chão achata.
         Debug.Assert(Dance(1, 0) == (0, 1) && Dance(Math.PI / 2, 1) == (-4, 1) && Dance(0, 1).Squash < 1);
+        Debug.Assert(Characters.Select(c => c.Id).Distinct().Count() == Characters.Length);
     }
 
     public PetLayer()
@@ -60,20 +105,33 @@ sealed class PetLayer : Canvas
         Height = H;
         RenderTransform = new TransformGroup { Children = { _squash, _hop } };
         Children.Add(_body);
+        Children.Add(_extra);
+        Children.Add(_shine);
+        SetLeft(_shine, 8);
+        SetTop(_shine, 9);
         for (int i = 0; i < 2; i++) { Children.Add(_whites[i]); Children.Add(_pupils[i]); Children.Add(_glyphs[i]); }
         Children.Add(_mouth);
         Children.Add(_brows);
         Children.Add(_z);
+        Children.Add(_bang);
         _z.Foreground = Ui.Dim;
+        _bang.Foreground = AlertColor;
+        _bang.Visibility = Visibility.Hidden;
         Cursor = Cursors.Hand;
         System.Windows.Automation.AutomationProperties.SetName(this, L.T("Personagem"));
-        ToolTip = L.T("Clique para mudar a emoção");
+        ToolTip = L.T("Clique e ele reage; três cliques rápidos deixam tonto");
+        MouseEnter += (_, _) => _hoverSince = _clock.ElapsedMilliseconds;
+        MouseLeave += (_, _) => _hoverSince = -1;
         MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true;
-            _clicked = ClickMoods[_clicks++ % ClickMoods.Length];
-            _clickedUntil = _clock.ElapsedMilliseconds + 2500;
-            _phase = 0;
+            long now = _clock.ElapsedMilliseconds;
+            _clicks.Add(now);
+            _clicks.RemoveAll(t => now - t > TripleClickMs);
+            var mood = ClickMood(_clicks);
+            Set(mood, mood == Mood.Dizzy ? DizzyMs : ClickMs);
+            if (mood == Mood.Dizzy) _clicks.Clear();
+            _squeeze = 1;   // amassa e volta
         };
     }
 
@@ -81,30 +139,43 @@ sealed class PetLayer : Canvas
     protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
         new System.Windows.Automation.Peers.FrameworkElementAutomationPeer(this);
 
-    /// <summary>"" (nenhum), "Bolinha" ou "Gato".</summary>
+    /// <summary>Id de um dos <see cref="Characters"/>, ou "" (nenhum).</summary>
     public string Kind
     {
-        get => _kind;
         set
         {
-            _kind = value;
-            Visibility = value == "" ? Visibility.Collapsed : Visibility.Visible;
-            var round = new EllipseGeometry(new Point(14, 16), 12, 9.5);
-            _body.Data = value == "Gato"
-                ? new CombinedGeometry(GeometryCombineMode.Union, round,
-                    Geometry.Parse("M 3,12 L 5,2 L 12,8 Z M 16,8 L 23,2 L 25,12 Z"))
-                : round;
-            _body.Fill = value == "Gato" ? CatFur : Ui.Accent;
+            _character = Characters.FirstOrDefault(c => c.Id == value);
+            Visibility = _character == null ? Visibility.Collapsed : Visibility.Visible;
+            if (_character is not { } c) return;
+            _body.Data = c.Body.Select(Geometry.Parse).Aggregate((a, b) => new CombinedGeometry(GeometryCombineMode.Union, a, b));
+            _body.Fill = c.Accent ? Ui.Accent : Frozen(new SolidColorBrush(c.Fill));
             _body.Stroke = Ui.Track;
-            _face = value == "Gato" ? Brushes.White : Brushes.Black;
+            _extra.Data = c.Extra == null ? null : Geometry.Parse(c.Extra);
+            _extra.Fill = c.ExtraFill is { } extra ? Frozen(new SolidColorBrush(extra)) : Ui.Accent;
+            _shine.Visibility = c.Shine ? Visibility.Visible : Visibility.Collapsed;
+            _face = c.DarkFace ? Brushes.Black : Brushes.White;
             _mouth.Stroke = _brows.Stroke = _face;
             _mood = (Mood)(-1);   // redesenha o rosto com a cor nova
         }
     }
 
-    /// <summary>A emoção agora: a do clique (2,5 s, acorda quem dorme), dormindo (PC ocioso há 1 min) ou normal.</summary>
-    static Mood Pick(long now, long clickedUntil, Mood clicked, long idleMs) =>
-        now < clickedUntil ? clicked : idleMs > SleepAfterMs ? Mood.Sleeping : Mood.Normal;
+    void Set(Mood mood, long ms)
+    {
+        _override = mood;
+        _overrideUntil = _clock.ElapsedMilliseconds + ms;
+    }
+
+    /// <summary>Dois cliques rápidos: bravo; o terceiro em 1,2 s: tonto.</summary>
+    static Mood ClickMood(List<long> recent) => recent.Count >= 3 && recent[^1] - recent[^3] <= TripleClickMs ? Mood.Dizzy : Mood.Angry;
+
+    /// <summary>A emoção agora, da mais forte para a mais fraca.</summary>
+    static Mood Pick(long now, long overrideUntil, Mood overrideMood, bool alert, long hoverMs, long idleMs) =>
+        now < overrideUntil ? overrideMood
+        : alert ? Mood.Alert
+        : hoverMs >= LoveAfterMs ? Mood.Love
+        : hoverMs >= 0 ? Mood.Surprised
+        : idleMs > SleepAfterMs ? Mood.Sleeping
+        : Mood.Normal;
 
     /// <summary>Pulo da dança: altura (negativa = para cima) e achatado, pela fase do ritmo e a energia (0 a 1).</summary>
     static (double Bounce, double Squash) Dance(double phase, double energy)
@@ -113,17 +184,23 @@ sealed class PetLayer : Canvas
         return (-Math.Round(s * 4 * energy, 1), Math.Round(1 - (1 - s) * 0.12 * energy, 2));   // achata ao tocar o chão
     }
 
-    /// <summary>Um quadro (~30 por segundo): som de 0 a 1, cursor em pixels da tela, tempo sem mexer no PC.</summary>
-    public void Frame(double level, Point cursorScreen, long idleMs, bool motion)
+    /// <summary>
+    /// Um quadro (~30 por segundo): som de 0 a 1, cursor em pixels da tela, tempo sem mexer no PC, se há movimento e
+    /// se algo urgente pede atenção (Claude esperando, fim do timer).
+    /// </summary>
+    public void Frame(double level, Point cursorScreen, long idleMs, bool motion, bool alert)
     {
-        if (Visibility != Visibility.Visible || Opacity < 0.01 || PresentationSource.FromVisual(this) == null) return;
+        if (_character is not { } c || Opacity < 0.01 || PresentationSource.FromVisual(this) == null) return;
         long now = _clock.ElapsedMilliseconds;
         _frame++;
-        var mood = Pick(now, _clickedUntil, _clicked, idleMs);
+        if (alert != _alert) { _alert = alert; if (c.Antenna) _extra.Fill = alert ? AlertColor : Ui.Accent; }
+        var mood = Pick(now, _overrideUntil, _override, alert, _hoverSince < 0 ? -1 : now - _hoverSince, idleMs);
+        // Você voltou: quem dormia acorda feliz, com um pulinho.
+        if (_mood == Mood.Sleeping && mood == Mood.Normal) { Set(Mood.Happy, 1200); mood = Mood.Happy; _phase = 0; }
         if (mood != _mood) { _mood = mood; Draw(mood); }
 
-        // Olhos seguem o cursor (só abertos e normais/bravos).
-        if (mood is Mood.Normal or Mood.Angry)
+        // Olhos seguem o cursor (abertos: normal, bravo, curioso, atento).
+        if (mood is Mood.Normal or Mood.Angry or Mood.Surprised or Mood.Alert)
         {
             var cursor = PointFromScreen(cursorScreen);
             for (int i = 0; i < 2; i++)
@@ -131,8 +208,8 @@ sealed class PetLayer : Canvas
                 var o = PupilOffset(EyeAt[i], cursor);
                 Place(_pupils[i], EyeAt[i].X + Math.Round(o.X, 1), EyeAt[i].Y + Math.Round(o.Y, 1));
             }
-            // Pisca de vez em quando: o olho achata por ~120 ms.
-            bool blink = motion && now >= _nextBlink;
+            // Pisca de vez em quando (só no normal): o olho achata por ~120 ms.
+            bool blink = motion && mood == Mood.Normal && now >= _nextBlink;
             if (now >= _nextBlink + 120) _nextBlink = now + Random.Shared.Next(2500, 6000);
             if (blink != _blinking)
             {
@@ -142,19 +219,28 @@ sealed class PetLayer : Canvas
             }
         }
 
-        // Dança: pula no ritmo (~2 por segundo) com a altura do som; clique dá um pulinho.
-        double bounce = 0, squash = 1;
+        // Movimento: dança com o som; clique, oi e alerta dão pulinhos; o fantasma sempre flutua.
+        double x = 0, y = 0, squash = 1;
         if (motion && mood != Mood.Sleeping)
         {
-            double energy = now < _clickedUntil ? Math.Max(0.6, level) : level > 0.04 ? Math.Min(1, level * 1.6) : 0;
-            if (energy > 0)
+            double energy = now < _overrideUntil && _override is Mood.Happy or Mood.Angry ? Math.Max(0.6, level)
+                : mood == Mood.Alert ? 0.7 : level > 0.04 ? Math.Min(1, level * 1.6) : 0;
+            if (energy > 0 || c.Dance == Move.Float) _phase += 0.033 * 2 * Math.PI * (mood == Mood.Alert ? 1.5 : 2);
+            switch (c.Dance)
             {
-                _phase += 0.033 * 2 * Math.PI * 2;
-                (bounce, squash) = Dance(_phase, energy);
+                case Move.Float: y = -Math.Round(1.5 + Math.Sin(_phase * 0.5) * (1.5 + 2 * energy), 1); break;
+                case Move.Shuffle when energy > 0: x = Math.Round(Math.Sin(_phase) * 2.5 * energy, 1); (y, _) = Dance(_phase * 2, energy * 0.3); break;
+                default: if (energy > 0) (y, squash) = Dance(_phase, energy); break;
             }
         }
-        if (_hop.Y != bounce) _hop.Y = bounce;
-        if (_squash.ScaleY != squash) _squash.ScaleY = squash;
+        // Amassado do clique: achata e alarga, e volta em ~300 ms.
+        if (_squeeze > 0.01) { squash = Math.Min(squash, 1 - 0.25 * _squeeze); _squeeze *= 0.8; }
+        if (_hop.X != x) _hop.X = x;
+        if (_hop.Y != y) _hop.Y = y;
+        if (_squash.ScaleY != squash) { _squash.ScaleY = squash; _squash.ScaleX = Math.Round(1 + (1 - squash) * 0.6, 2); }
+
+        // Atento: um "!" pula em cima da cabeça.
+        if (mood == Mood.Alert) SetTop(_bang, -9 + Math.Round(Math.Abs(Math.Sin(_phase)) * -2, 1));
 
         // Dormindo: um "z" sobe e some, devagar (8 quadros por segundo bastam).
         if (mood == Mood.Sleeping && motion && _frame % 4 == 0)
@@ -177,13 +263,14 @@ sealed class PetLayer : Canvas
 
     void Draw(Mood mood)
     {
-        bool open = mood is Mood.Normal or Mood.Angry or Mood.Surprised;
+        bool open = mood is Mood.Normal or Mood.Angry or Mood.Surprised or Mood.Alert;
+        bool wide = mood is Mood.Surprised or Mood.Alert;
         for (int i = 0; i < 2; i++)
         {
             var at = EyeAt[i];
-            double r = mood == Mood.Surprised ? 4 : 3.2;
+            double r = wide ? 4 : 3.2;
             _whites[i].Width = r * 2;
-            _whites[i].Height = mood == Mood.Surprised ? r * 2 : 7.2;
+            _whites[i].Height = wide ? r * 2 : 7.2;
             _whites[i].RenderTransform = Transform.Identity;
             _blinking = false;
             Place(_whites[i], at.X, at.Y);
@@ -195,7 +282,7 @@ sealed class PetLayer : Canvas
         }
         _mouth.Data = Geometry.Parse(mood switch
         {
-            Mood.Surprised => "M 14,20.2 m -1.3,0 a 1.3,1.5 0 1 0 2.6,0 a 1.3,1.5 0 1 0 -2.6,0",
+            Mood.Surprised or Mood.Alert => "M 14,20.2 m -1.3,0 a 1.3,1.5 0 1 0 2.6,0 a 1.3,1.5 0 1 0 -2.6,0",
             Mood.Angry => "M 12,21 Q 14,19.6 16,21",
             Mood.Dizzy => "M 11.5,20.5 Q 12.75,19.5 14,20.5 Q 15.25,21.5 16.5,20.5",
             Mood.Sleeping => "M 13.2,20.3 L 14.8,20.3",
@@ -205,12 +292,15 @@ sealed class PetLayer : Canvas
         System.Windows.Automation.AutomationProperties.SetItemStatus(this, L.T(mood switch
         {
             Mood.Happy => "feliz", Mood.Surprised => "surpreso", Mood.Love => "apaixonado", Mood.Angry => "bravo",
-            Mood.Dizzy => "tonto", Mood.Sleeping => "dormindo", _ => "normal",
+            Mood.Dizzy => "tonto", Mood.Sleeping => "dormindo", Mood.Alert => "atento", _ => "normal",
         }));
         _z.Visibility = mood == Mood.Sleeping ? Visibility.Visible : Visibility.Hidden;
         SetLeft(_z, 21);
         SetTop(_z, 2);
         _z.Opacity = 1;
+        _bang.Visibility = mood == Mood.Alert ? Visibility.Visible : Visibility.Hidden;
+        SetLeft(_bang, 12.5);
+        SetTop(_bang, -9);
     }
 
     static string EyeGlyph(Mood mood, Point c, bool mirrored)
@@ -232,26 +322,54 @@ sealed class PetLayer : Canvas
         SetTop(e, cy - e.Height / 2);
     }
 
+    /// <summary>O personagem parado, de olhos abertos, menor: para escolher na aba Aparência.</summary>
+    public static FrameworkElement Preview(string id)
+    {
+        var pet = new PetLayer { Kind = id, IsHitTestVisible = false, LayoutTransform = new ScaleTransform(0.7, 0.7), Margin = new Thickness(0, 2, 4, 0) };
+        pet._mood = Mood.Normal;
+        pet.Draw(Mood.Normal);
+        return pet;
+    }
+
     static Ellipse Eye(double rx, double ry, Brush fill) => new() { Width = rx * 2, Height = ry * 2, Fill = fill, IsHitTestVisible = false };
+
+    static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     static Path Glyph() => new() { StrokeThickness = 1.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false };
 
 #if DEBUG
-    /// <summary>Teste visual: uma linha por personagem, uma coluna por emoção, 4× maior, fundo escuro como a ilha.</summary>
+    /// <summary>Teste visual: uma linha por personagem (com o nome), uma coluna por emoção, 4× maior, fundo escuro como a ilha.</summary>
     public static void RenderSheet(string path)
     {
         var moods = Enum.GetValues<Mood>();
-        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = moods.Length, Background = new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x34)) };
-        foreach (var kind in new[] { "Bolinha", "Gato" })
-            foreach (var mood in moods)
+        var grid = new Grid { Background = new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x34)) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
+        foreach (var _ in moods) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(12) });
+        for (int col = 0; col < moods.Length; col++)
+        {
+            var head = new TextBlock { Text = moods[col].ToString(), FontSize = 4.5, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(head, col + 1);
+            grid.Children.Add(head);
+        }
+        for (int row = 0; row < Characters.Length; row++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
+            var name = new TextBlock { Text = Characters[row].Name, FontSize = 4.5, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
+            Grid.SetRow(name, row + 1);
+            grid.Children.Add(name);
+            for (int col = 0; col < moods.Length; col++)
             {
-                var pet = new PetLayer { Kind = kind, Margin = new Thickness(6) };
-                pet._mood = mood;
-                pet.Draw(mood);
-                if (mood == Mood.Normal) { Place(pet._pupils[0], EyeAt[0].X + 1.4, EyeAt[0].Y); Place(pet._pupils[1], EyeAt[1].X + 1.4, EyeAt[1].Y); }
+                var pet = new PetLayer { Kind = Characters[row].Id, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
+                pet._mood = moods[col];
+                pet.Draw(moods[col]);
+                if (moods[col] == Mood.Normal) { Place(pet._pupils[0], EyeAt[0].X + 1.4, EyeAt[0].Y); Place(pet._pupils[1], EyeAt[1].X + 1.4, EyeAt[1].Y); }
+                Grid.SetRow(pet, row + 1);
+                Grid.SetColumn(pet, col + 1);
                 grid.Children.Add(pet);
             }
-        var root = new Viewbox { Width = moods.Length * 40 * 4, Child = grid };
+        }
+        var root = new Viewbox { Width = (26 + moods.Length * 40) * 4, Child = grid };
         root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         root.Arrange(new Rect(root.DesiredSize));
         var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
@@ -261,11 +379,4 @@ sealed class PetLayer : Canvas
         png.Save(file);
     }
 #endif
-
-    static Brush Frozen(Color c)
-    {
-        var b = new SolidColorBrush(c);
-        b.Freeze();
-        return b;
-    }
 }

@@ -154,7 +154,8 @@ public partial class IslandWindow : Window
         var shown = _chosen != null && _active.Contains(_chosen) && (top?.Priority ?? 0) < 90 ? _chosen : top;
         if (shown != _chosen) _chosen = null;
         // Alça: fica laranja quando há algo urgente (Claude esperando, fim do timer).
-        _handleBar.Background = (_active.FirstOrDefault()?.Priority ?? 0) >= 85 ? HandleAlert : Ui.Dim;
+        _urgent = (_active.FirstOrDefault()?.Priority ?? 0) >= 85;
+        _handleBar.Background = _urgent ? HandleAlert : Ui.Dim;
         // Digitando: a compacta não troca de assunto (só alerta ≥ 90 passa, como o pedido de permissão do Claude);
         // a troca espera o teclado parar.
         if (shown != _shown && _shown is { Priority: > 0 } && (shown?.Priority ?? 0) < 90 && Typing())
@@ -732,7 +733,7 @@ public partial class IslandWindow : Window
         double target = !_auraOn || Tucked || !IsVisible ? 0 : Math.Min(1, _auraLevel * 1.5);
         if (Math.Abs(_aura.Opacity - target) > 0.01) _aura.Opacity = target;
         GlowFrame(Math.Min(1, _auraLevel * 1.5));
-        if (_petOn && IsVisible) { var c = Forms.Cursor.Position; _pet.Frame(_auraLevel, new Point(c.X, c.Y), Native.IdleMilliseconds(), Ui.Motion); }
+        if (_petOn && IsVisible) { var c = Forms.Cursor.Position; _pet.Frame(_auraLevel, new Point(c.X, c.Y), Native.IdleMilliseconds(), Ui.Motion, _urgent); }
     }
 
     // Brilho (Aparência), à moda do "aura" (Core Glow) e do "Glow" do 21st.dev: um núcleo de luz em gradiente radial,
@@ -778,6 +779,7 @@ public partial class IslandWindow : Window
 
     // Personagem (Aparência): sentado à esquerda da compacta; aberta ou em alça, some junto com o conteúdo da compacta.
     readonly PetLayer _pet = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
+    bool _urgent;   // algo urgente (Claude esperando, fim do timer): alça laranja e personagem atento
     bool _petOn;
 
     // Estações (Aparência): só na compacta, visível e com movimento; aberta, em alça ou escondida, param.

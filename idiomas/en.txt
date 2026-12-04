@@ -201,7 +201,6 @@ UV {0} · sol {1}–{2}	UV {0} · sun {1}–{2}
 Chuva provável por volta das {0:HH:mm}	Rain likely around {0:HH:mm}
 Sem chuva nas próximas 12 horas	No rain in the next 12 hours
 HH'h'	HH':00'
-Clique para mudar a emoção	Click to change the mood
 Clique na cor que quer copiar · Esc cancela	Click the color you want to copy · Esc cancels
 Arraste para escolher a área · Esc cancela	Drag to pick the area · Esc cancels
 Vermelho	Red
@@ -355,3 +354,12 @@ Longo demais para conferir aqui: use o terminal	Too long to check here: use the 
 Não deu para salvar as notas agora: {0}	Couldn't save the notes right now: {0}
 Não deu para ler as notas agora (outro programa está com o arquivo). Tento de novo ao abrir esta aba.	Couldn't read the notes right now (another program has the file open). I'll try again when you open this tab.
 Não deu para ler este bilhete agora; feche e abra o widget de novo.	Couldn't read this note right now; close and reopen the widget.
+Gota	Drop
+Fantasminha	Ghost
+Robô	Robot
+Caranguejo	Crab
+Polvo	Octopus
+Broto	Sprout
+atento	alert
+Clique e ele reage; três cliques rápidos deixam tonto	Click and it reacts; three quick clicks make it dizzy
+Trocar de personagem	Change pet

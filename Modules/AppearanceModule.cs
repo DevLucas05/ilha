@@ -16,7 +16,7 @@ sealed class AppearanceModule : IIslandModule
 
     readonly Button _glass, _solid, _photo, _followWindows, _always, _notch, _floating, _aura, _glow, _seasons, _liquid;
     readonly List<(Button Button, string Family)> _fonts = [];
-    readonly List<(Button Button, string Kind)> _pets = [];
+    readonly Button _noPet, _pet;
     readonly List<(Border Frame, int Text, int Accent, int Back)> _themes = [];
 
     public FrameworkElement CompactView { get; } = new Grid();
@@ -102,14 +102,14 @@ sealed class AppearanceModule : IIslandModule
         _liquid.ToolTip = L.T("A ilha estica ao ser arrastada e balança ao parar");
         AddRow(L.T("Efeitos"), new WrapPanel { Children = { _aura, _glow, _seasons, _liquid } });
 
-        var pets = new WrapPanel();
-        foreach (var (name, value) in new[] { (L.T("Nenhum"), ""), (L.T("Bolinha"), "Bolinha"), (L.T("Gato"), "Gato") })
-        {
-            var chip = Chip(name, () => Settings.Pet = value);
-            pets.Children.Add(chip);
-            _pets.Add((chip, value));
-        }
-        AddRow(L.T("Personagem"), pets);
+        // Personagem: "Nenhum" ou um dos desenhos; ‹ › trocam e o chip do meio mostra o desenho (8 não cabem em chips).
+        _noPet = Chip(L.T("Nenhum"), () => Settings.Pet = "");
+        _pet = Chip("", () => { if (Settings.Pet == "") Settings.Pet = PetLayer.Characters[0].Id; });
+        _pet.Padding = new Thickness(6, 1, 10, 1);
+        var previousPet = Chip("‹", () => StepPet(-1));
+        var nextPet = Chip("›", () => StepPet(1));
+        previousPet.ToolTip = nextPet.ToolTip = L.T("Trocar de personagem");
+        AddRow(L.T("Personagem"), new WrapPanel { Children = { _noPet, previousPet, _pet, nextPet } });
 
         var more = Chip(L.T("Mais opções…"), SettingsWindow.ShowOrFocus);
         var reset = Chip(L.T("Restaurar"), Settings.ResetAppearance);   // curto: o chip do idioma cabe na mesma linha
@@ -167,7 +167,13 @@ sealed class AppearanceModule : IIslandModule
         Light(_followWindows, !Settings.AlwaysAnimate);
         Light(_always, Settings.AlwaysAnimate);
         foreach (var (button, family) in _fonts) Light(button, family == font);
-        foreach (var (button, kind) in _pets) Light(button, kind == Settings.Pet);
+        Light(_noPet, Settings.Pet == "");
+        Light(_pet, Settings.Pet != "");
+        var shown = PetLayer.Characters.FirstOrDefault(c => c.Id == Settings.Pet) ?? PetLayer.Characters[0];
+        var name = Ui.Label(12, _pet.Foreground);
+        name.Text = L.T(shown.Name);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        _pet.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { PetLayer.Preview(shown.Id), name } };
         // O tema não acende (já está nas próprias cores): o atual ganha um contorno na cor do texto.
         foreach (var (frame, text, accent, back) in _themes)
         {
@@ -175,6 +181,14 @@ sealed class AppearanceModule : IIslandModule
             frame.BorderBrush = on ? Ui.Text : Ui.Track;
             frame.BorderThickness = new Thickness(on ? 2 : 1);
         }
+    }
+
+    // Anda na lista de personagens; de "Nenhum", a seta liga o primeiro (ou o último).
+    static void StepPet(int step)
+    {
+        var all = PetLayer.Characters;
+        int at = Array.FindIndex(all, c => c.Id == Settings.Pet);
+        Settings.Pet = all[at < 0 ? (step > 0 ? 0 : all.Length - 1) : (at + step + all.Length) % all.Length].Id;
     }
 
     static void Light(Button b, bool on)
