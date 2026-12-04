@@ -22,6 +22,17 @@ static class Native
 
     public static bool ExcludedFromCapture(IntPtr hwnd) => GetWindowDisplayAffinity(hwnd, out uint affinity) && affinity == 0x11;
 
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
+
+    /// <summary>Tira a janela da tela (true) sem escondê-la para o WPF (DWMWA_CLOAK); sumindo, espera a tela recompor.</summary>
+    public static void Cloak(IntPtr hwnd, bool cloak)
+    {
+        int value = cloak ? 1 : 0;
+        DwmSetWindowAttribute(hwnd, 13 /* DWMWA_CLOAK */, ref value, sizeof(int));
+        if (cloak) DwmFlush();
+    }
+
     /// <summary>Avisa no evento quando a chave muda (assíncrono: um aviso por chamada, então cada aviso arma o próximo).</summary>
     [DllImport("advapi32.dll")]
     public static extern int RegNotifyChangeKeyValue(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, bool subtree, uint filter, Microsoft.Win32.SafeHandles.SafeWaitHandle notify, bool async);

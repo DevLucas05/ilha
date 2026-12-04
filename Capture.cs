@@ -15,8 +15,8 @@ using Forms = System.Windows.Forms;
 namespace Ilha;
 
 /// <summary>
-/// Prints, texto (o OCR do próprio Windows) e QR (ZXing) das ações rápidas. A ilha está fora das capturas
-/// (WDA_EXCLUDEFROMCAPTURE), então nunca aparece no print.
+/// Prints, texto (o OCR do próprio Windows) e QR (ZXing) das ações rápidas. A ilha não aparece no print: fica fora
+/// das capturas (WDA_EXCLUDEFROMCAPTURE) ou, dentro delas (gravação da NVIDIA), some da tela durante a cópia.
 /// </summary>
 static class Capture
 {
@@ -26,6 +26,10 @@ static class Capture
     public static BitmapSource MonitorUnderCursor(out System.Drawing.Rectangle bounds)
     {
         var b = bounds = Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds;
+        // Fora das capturas a ilha já não sai, e sumir com ela piscaria à toa: só some quando está dentro.
+        var island = Application.Current.Windows.OfType<IslandWindow>().FirstOrDefault(w => w.InCaptures);
+        IntPtr hide = island == null ? IntPtr.Zero : new WindowInteropHelper(island).Handle;
+        if (hide != IntPtr.Zero) Native.Cloak(hide, true);
         IntPtr screen = Native.GetDC(IntPtr.Zero), memory = Native.CreateCompatibleDC(screen), bitmap = CreateCompatibleBitmap(screen, b.Width, b.Height);
         try
         {
@@ -40,6 +44,7 @@ static class Capture
         }
         finally
         {
+            if (hide != IntPtr.Zero) Native.Cloak(hide, false);
             Native.DeleteObject(bitmap);
             Native.DeleteDC(memory);
             Native.ReleaseDC(IntPtr.Zero, screen);
