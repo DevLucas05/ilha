@@ -76,17 +76,24 @@ o render desenhando o painel junto com a margem (`ca432db`).
 | Ilha com vidro | ~0,8% |
 | Ilha com fundo sólido | ~0,56% |
 | Brilho ligado vs desligado | sem diferença acima do ruído |
+| 2026-12-04, antes dos itens 1 a 4 da seção 6 | 0,66% (2 min) |
+| 2026-12-04, depois dos itens 1 a 4 | 0,51% (2 min; uma medição de cada, o fundo atrás da ilha muda o número) |
 
-## 6. Melhorias sugeridas (não feitas)
+## 6. Melhorias sugeridas
 
-1. **Vidro (~0,25% da CPU):** copiar só a área atrás da ilha, ou baixar de 16 para 5 cópias por segundo quando a tela
-   atrás não muda.
-2. **Um só leitor do pico de áudio:** a aura/brilho e a onda da música leem o mesmo medidor, cada um a 30 por
-   segundo, na thread da interface (onde um Audiosrv travado congela a ilha).
-3. **Configurações lidas do registro a cada chamada**, algumas a cada segundo: guardar em `ApplySettings`.
-4. **Tela cheia verificada duas vezes** (ilha a cada 1 s, widgets a cada 2 s).
-5. **Volume por app mostra "Msedgewebview2"**: usar o nome do app (descrição do arquivo).
-6. **Clima:** o campo da cidade corta nomes longos ("São João de Meriti, |").
+Os itens 1 a 6 foram feitos em 2026-12-04, um commit cada; o 7 continua com você.
+
+1. Feito: **Vidro (~0,25% da CPU).** Com a tela atrás parada, 5 cópias por segundo em vez de 16; volta a 16 na
+   primeira mudança. `4b70188`
+2. Feito: **Um só leitor do pico de áudio.** `CoreAudio.Peak()` serve a aura, o brilho, o personagem e a onda da
+   música. Continua na thread da interface. `a84e150`
+3. Feito: **Configurações guardadas na memória** no `Settings` (não em `ApplySettings`, para valer para todos); a
+   cidade do clima passa pelo `Settings`. `9be4e1a`
+4. Feito: **Tela cheia verificada uma vez só**, pela ilha, que avisa os widgets. `4e2b8e8`
+5. Feito: **Volume por app com o nome do app** ("WhatsApp" no lugar de "Msedgewebview2", "Área de Trabalho Remota"
+   no lugar de "Msrdc"), pelo nome do pacote ou pela descrição do exe. `10bec76`
+6. Feito: **Clima:** o campo mostra só a cidade (o nome inteiro aparece ao passar o mouse) e cresce até 240 px.
+   `323dc07`
 7. **Letras (LRCLIB):** botão para ligar e desligar (ver Decisões).
 
 ## 7. Personagens (opções)
