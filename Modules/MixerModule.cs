@@ -61,6 +61,7 @@ sealed class MixerModule : IIslandModule
             int index = _shown.Count;
             var name = Ui.Label(12, Ui.Text);
             name.Text = app.Name;
+            name.ToolTip = app.Name;   // "Microsoft Edge WebView2" não cabe nos 120 px
             name.Width = 120;
             var bar = new ScrubBar(Ui.Accent) { Margin = new Thickness(8, 0, 4, 0) };
             bar.Changed += v => Safe(() => _shown[index].App.SetVolume((float)v));

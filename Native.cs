@@ -274,4 +274,36 @@ static class Native
     [DllImport("gdi32.dll")] internal static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
     [DllImport("gdi32.dll")] internal static extern bool DeleteObject(IntPtr obj);
     [DllImport("gdi32.dll")] internal static extern bool DeleteDC(IntPtr dc);
+
+    // ---- nome de um programa como o Windows mostra (mixer por app)
+
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr process, ref uint length, System.Text.StringBuilder id);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "QueryFullProcessImageNameW")] static extern bool QueryFullProcessImageName(IntPtr process, uint flags, System.Text.StringBuilder path, ref uint size);
+
+    /// <summary>
+    /// Nome do app como no mixer do Windows: o do pacote ("WhatsApp") ou a descrição do exe ("Google Chrome").
+    /// null se não der para abrir o processo (de administrador, ou já fechou) ou se o exe não tem descrição.
+    /// </summary>
+    public static string? AppName(uint pid)
+    {
+        var process = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+        if (process == IntPtr.Zero) return null;
+        try
+        {
+            // App de pacote: os processos do WebView2 dele têm o mesmo AUMID (o WhatsApp toca som por um msedgewebview2).
+            uint length = 256;
+            var text = new System.Text.StringBuilder((int)length);
+            if (GetApplicationUserModelId(process, ref length, text) == 0)
+                try { return Windows.ApplicationModel.AppInfo.GetFromAppUserModelId(text.ToString()).DisplayInfo.DisplayName; }
+                catch (Exception) { /* pacote sem app registrado para este usuário: segue pela descrição do exe */ }
+            length = 1024;
+            text = new System.Text.StringBuilder((int)length);
+            if (!QueryFullProcessImageName(process, 0, text, ref length)) return null;
+            string? description = System.Diagnostics.FileVersionInfo.GetVersionInfo(text.ToString()).FileDescription?.Trim();
+            return string.IsNullOrEmpty(description) ? null : description;
+        }
+        finally { CloseHandle(process); }
+    }
 }

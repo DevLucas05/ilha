@@ -275,7 +275,7 @@ sealed class MusicModule : IIslandModule
         string aumid;
         try { aumid = _session?.SourceAppUserModelId ?? ""; }
         catch (Exception) { aumid = ""; }
-        try { _playerAudio = CoreAudio.Apps().FirstOrDefault(a => SameApp(aumid, a.Name)); }
+        try { _playerAudio = CoreAudio.Apps().FirstOrDefault(a => SameApp(aumid, a.Process)); }
         catch (Exception) { _playerAudio = null; }
         _volumeRow.Visibility = _playerAudio == null ? Visibility.Collapsed : Visibility.Visible;
         if (_playerAudio == null) return;

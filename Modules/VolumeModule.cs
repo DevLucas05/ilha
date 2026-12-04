@@ -244,8 +244,11 @@ static class CoreAudio
         [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
     }
 
-    /// <summary>Um programa que toca som: todas as sessões dele na saída padrão (o Chrome abre várias).</summary>
-    public sealed record AppAudio(string Name, IReadOnlyList<ISimpleAudioVolume> Sessions)
+    /// <summary>
+    /// Um programa que toca som: todas as sessões dele na saída padrão (o Chrome abre várias). Name aparece na tela;
+    /// Process é o nome do exe, que a música compara com o AUMID do player.
+    /// </summary>
+    public sealed record AppAudio(string Name, string Process, IReadOnlyList<ISimpleAudioVolume> Sessions)
     {
         public float Volume { get { Sessions[0].GetMasterVolume(out float v); return v; } }
         public bool Muted { get { Sessions[0].GetMute(out bool m); return m; } }
@@ -258,11 +261,14 @@ static class CoreAudio
     public static List<AppAudio> Apps()
     {
         if (!DefaultDevice(out var device)) return [];
-        return Sessions(device).GroupBy(s => s.Name).Select(g => new AppAudio(g.Key, g.Select(s => s.Volume).ToList())).OrderBy(a => a.Name).ToList();
+        var sessions = Sessions(device).ToList();
+        // Só os nomes dos PIDs de agora ficam guardados: o Windows reaproveita o PID de quem fechou.
+        foreach (var gone in Names.Keys.Where(pid => !sessions.Any(s => s.Pid == pid)).ToList()) Names.Remove(gone);
+        return sessions.GroupBy(s => s.Name).Select(g => new AppAudio(g.Key, g.First().Process, g.Select(s => s.Volume).ToList())).OrderBy(a => a.Name).ToList();
     }
 
     // Sessões vivas de um dispositivo, com o nome do programa (expiradas ficam de fora).
-    static IEnumerable<(string Name, ISimpleAudioVolume Volume)> Sessions(IMMDevice device)
+    static IEnumerable<(uint Pid, string Name, string Process, ISimpleAudioVolume Volume)> Sessions(IMMDevice device)
     {
         var iid = typeof(IAudioSessionManager2).GUID;
         if (device.Activate(ref iid, 1, IntPtr.Zero, out var manager) != 0) yield break;
@@ -273,19 +279,27 @@ static class CoreAudio
             if (sessions.GetSession(i, out var session) != 0) continue;
             session.GetState(out int state);
             if (state == 2) continue;
-            yield return (session.IsSystemSoundsSession() == 0 ? L.T("Sons do sistema") : ProcessName(session), (ISimpleAudioVolume)session);
+            if (session.IsSystemSoundsSession() == 0) { yield return (0, L.T("Sons do sistema"), "", (ISimpleAudioVolume)session); continue; }
+            session.GetProcessId(out uint pid);
+            var (name, process) = Describe(pid);
+            yield return (pid, name, process, (ISimpleAudioVolume)session);
         }
     }
 
-    static string ProcessName(IAudioSessionControl2 session)
+    // Nome por PID, guardado: abrir o processo e ler o exe a cada 1 s (player) e 2 s (mixer) pesaria.
+    static readonly Dictionary<uint, (string Name, string Process)> Names = [];
+
+    static CoreAudio() => System.Diagnostics.Debug.Assert(Native.AppName((uint)Environment.ProcessId) == "Ilha");   // descrição do próprio exe
+
+    // O nome que o Windows mostra no mixer ("WhatsApp", não "Msedgewebview2"); sem ele, o do processo com maiúscula.
+    static (string Name, string Process) Describe(uint pid)
     {
-        session.GetProcessId(out uint pid);
-        try
-        {
-            string name = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName;
-            return name.Length > 0 ? char.ToUpper(name[0]) + name[1..] : name;
-        }
-        catch (ArgumentException) { return L.T("Programa encerrado"); }
+        if (Names.TryGetValue(pid, out var known)) return known;
+        string process;
+        try { process = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; }
+        catch (ArgumentException) { return (L.T("Programa encerrado"), ""); }
+        string name = Native.AppName(pid) ?? (process.Length > 0 ? char.ToUpper(process[0]) + process[1..] : process);
+        return Names[pid] = (name, process);
     }
 
     /// <summary>AUDIO_VOLUME_NOTIFICATION_DATA sem o array de canais do fim.</summary>
