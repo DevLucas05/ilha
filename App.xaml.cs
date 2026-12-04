@@ -56,6 +56,18 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Fila do Permitir/Negar com cliques simulados (sem hook nem pipe). Ilha.exe --permission-probe saida.txt
+        if (e.Args is ["--permission-probe", var permissionOut])
+        {
+            var modules = Modules();
+            new IslandWindow(modules).Show();   // o pedido só entra com uma ilha visível
+            Dispatcher.InvokeAsync(async () =>
+            {
+                System.IO.File.WriteAllLines(permissionOut, await modules.OfType<ClaudePermissionModule>().Single().Probe());
+                Shutdown();
+            });
+            return;
+        }
         // Site no player (aba Player), no mudo: título, DRM e sessão no controle de mídia. Ilha.exe --web-probe saida.txt url [args do Edge]
         if (e.Args is ["--web-probe", var probeOut, var probeUrl, .. var edgeArgs])
         {
