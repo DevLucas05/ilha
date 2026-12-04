@@ -33,7 +33,8 @@ dotnet publish -c Release -o "$env:LOCALAPPDATA\Programs\Ilha"
 Start-Process "$env:LOCALAPPDATA\Programs\Ilha\Ilha.exe"
 ```
 
-Precisa do .NET 8 Desktop Runtime (vem junto com o SDK).
+Precisa do .NET 8 Desktop Runtime (vem junto com o SDK). O publish sai pré-compilado (ReadyToRun, no `Ilha.csproj`):
+na primeira vez o `dotnet restore` baixa o compilador (`microsoft.netcore.app.crossgen2.win-x64`).
 
 ## Idiomas
 
