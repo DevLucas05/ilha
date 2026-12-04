@@ -23,13 +23,19 @@ sealed class ClaudePermissionModule : IIslandModule
     static readonly TimeSpan IslandWait = TimeSpan.FromSeconds(60);
     static readonly Brush Waiting = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)));
 
+    const int MaxLines = 8, CharsPerLine = 42;   // o que cabe na caixa do pedido sem rolar (Cascadia Mono 12 na ilha aberta)
+
     readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     readonly List<Request> _queue = [];
     readonly TextBlock _compactText = Ui.Label(12, Ui.Text), _title = Ui.Label(13, Ui.Text, FontWeights.SemiBold),
-        _detail = Ui.Label(12, Ui.Dim), _more = Ui.Label(11, Ui.Dim);
-    readonly StackPanel _view;
+        _detail = Ui.Label(12, Ui.Dim), _more = Ui.Label(11, Ui.Dim), _tooLong = Ui.Label(12, Ui.Dim);
+    readonly StackPanel _view, _buttons;
+    readonly Button _allow;
+    readonly DispatcherTimer _arm = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    Request? _shown;
 
-    sealed record Request(string Project, string Tool, string Detail, TaskCompletionSource<string> Answer);
+    // Complete: o detalhe é o pedido inteiro (sem corte).
+    sealed record Request(string Project, string Tool, string Detail, bool Complete, TaskCompletionSource<string> Answer);
 
     public FrameworkElement CompactView { get; }
     public FrameworkElement ExpandedView => _view;
@@ -39,7 +45,9 @@ sealed class ClaudePermissionModule : IIslandModule
     static ClaudePermissionModule()
     {
         using var input = JsonDocument.Parse("""{"command":"npm test","description":"Rodar os testes"}""");
-        Debug.Assert(Detail("Bash", input.RootElement) == "npm test");
+        Debug.Assert(Detail("Bash", input.RootElement) == ("npm test", true));
+        // O que esconde ou reordena texto aparece escrito; linhas longas contam como várias.
+        Debug.Assert(Visible("rm\u202Eb\tc\nd") == "rm\\u202Eb\\u0009c\nd" && Lines(new string('x', 85) + "\nok") == 4);
     }
 
     public ClaudePermissionModule()
@@ -50,33 +58,63 @@ sealed class ClaudePermissionModule : IIslandModule
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
             Children = { new Ellipse { Width = 7, Height = 7, Fill = Waiting, VerticalAlignment = VerticalAlignment.Center }, _compactText },
         };
+        // O pedido inteiro, sem reticências: o que fica escondido não pode ser aprovado por engano.
         _detail.FontFamily = new FontFamily("Cascadia Mono, Consolas");
         _detail.TextWrapping = TextWrapping.Wrap;
-        _detail.TextTrimming = TextTrimming.CharacterEllipsis;
-        _detail.MaxHeight = 48;
-        _detail.Margin = new Thickness(0, 4, 0, 8);
-        var allow = Ui.Button(L.T("Permitir"), 12, () => Answer("allow"), text: true);
-        allow.Background = Ui.Accent;
-        allow.Foreground = Brushes.Black;
+        _detail.TextTrimming = TextTrimming.None;
+        var detailBox = new ScrollViewer
+        {
+            Content = _detail, MaxHeight = MaxLines * 16, Margin = new Thickness(0, 4, 0, 8),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        _allow = Ui.Button(L.T("Permitir"), 12, () => Answer("allow"), text: true);
+        _allow.Background = Ui.Accent;
+        _allow.Foreground = Brushes.Black;
+        _tooLong.Text = L.T("Longo demais para conferir aqui: use o terminal");
+        _tooLong.Margin = new Thickness(0, 0, 4, 0);
         var deny = Ui.Button(L.T("Negar"), 12, () => Answer("deny"), text: true);
         var terminal = Ui.Button(L.T("No terminal"), 12, () => Answer("ask"), text: true);
         deny.Margin = terminal.Margin = new Thickness(6, 0, 0, 0);
         _more.Margin = new Thickness(10, 0, 0, 0);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { allow, deny, terminal, _more } };
-        _view = new StackPanel { Visibility = Visibility.Collapsed, Children = { _title, _detail, buttons } };
+        _buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _allow, _tooLong, deny, terminal, _more } };
+        _view = new StackPanel { Visibility = Visibility.Collapsed, Children = { _title, detailBox, _buttons } };
+        _arm.Tick += (_, _) => { _arm.Stop(); _buttons.IsEnabled = true; _buttons.Opacity = 1; };
         _ = Task.Run(ServeAsync);
     }
 
+    /// <summary>Controles e caracteres de direção (bidi), que escondem ou reordenam o texto, aparecem como \uXXXX.</summary>
+    static string Visible(string text) =>
+        string.Concat(text.Select(c => c != '\n' && (char.IsControl(c) || c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069' or '\u200E' or '\u200F' or '\u061C')
+            ? $"\\u{(int)c:X4}" : c.ToString()));
+
+    /// <summary>Quantas linhas o texto ocupa na caixa, quebrando as longas.</summary>
+    static int Lines(string text) => text.Split('\n').Sum(l => Math.Max(1, (l.Length + CharsPerLine - 1) / CharsPerLine));
+
     static T Freeze<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
-    // O que mostrar do pedido: o comando, o arquivo, o endereço ou a busca; senão um pedaço do JSON.
-    static string Detail(string tool, JsonElement input)
+    // O que mostrar do pedido: o comando, o arquivo, o endereço ou a busca; senão o JSON (cortado em 2000 = incompleto).
+    static (string Text, bool Complete) Detail(string tool, JsonElement input)
     {
         foreach (var field in new[] { "command", "file_path", "notebook_path", "url", "query", "pattern" })
             if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty(field, out var v) && v.ValueKind == JsonValueKind.String)
-                return v.GetString()!;
+                return (v.GetString()!, true);
         var raw = input.ValueKind == JsonValueKind.Undefined ? "" : input.GetRawText();
-        return raw.Length > 200 ? raw[..200] + "…" : raw;
+        return raw.Length > 2000 ? (raw[..2000] + "…", false) : (raw, true);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint processId);
+
+    // Do outro lado do pipe está a ilha deste mesmo exe? Outro programa que criasse o pipe antes não decide nada.
+    static bool IslandOnTheOtherSide(NamedPipeClientStream pipe)
+    {
+        if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint pid)) return false;
+        try
+        {
+            using var server = Process.GetProcessById((int)pid);
+            return string.Equals(server.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
     }
 
     // ---- lado do hook (processo curto do Claude Code)
@@ -89,16 +127,19 @@ sealed class ClaudePermissionModule : IIslandModule
         {
             using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
             pipe.Connect(300);   // ilha fechada: segue para o terminal na hora
+            if (!IslandOnTheOtherSide(pipe)) return;
             var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true };
             var reader = new StreamReader(pipe, Encoding.UTF8);
             string cwd = request.TryGetProperty("cwd", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString()! : "";
             string tool = request.TryGetProperty("tool_name", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString()! : "?";
             var input = request.TryGetProperty("tool_input", out var i) ? i : default;
+            var (detail, complete) = Detail(tool, input);
             writer.WriteLine(JsonSerializer.Serialize(new
             {
                 project = System.IO.Path.GetFileName(cwd.TrimEnd('\\', '/')),
                 tool,
-                detail = Detail(tool, input),
+                detail,
+                complete,
             }));
             var answer = reader.ReadLineAsync();
             if (answer.Wait(IslandWait + TimeSpan.FromSeconds(5))) decision = answer.Result;
@@ -117,8 +158,14 @@ sealed class ClaudePermissionModule : IIslandModule
     {
         while (true)
         {
-            var server = new NamedPipeServerStream(PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
-                PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            NamedPipeServerStream server;
+            try
+            {
+                server = new NamedPipeServerStream(PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            }
+            // Nome tomado por outro programa: tenta de novo daqui a pouco; até lá o Claude Code pergunta no terminal.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await Task.Delay(5000); continue; }
             try { await server.WaitForConnectionAsync(); }
             catch (IOException) { server.Dispose(); await Task.Delay(1000); continue; }
             _ = HandleAsync(server);
@@ -138,27 +185,30 @@ sealed class ClaudePermissionModule : IIslandModule
                 using var json = JsonDocument.Parse(line);
                 var root = json.RootElement;
                 string Get(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
-                var answer = await await _ui.InvokeAsync(() => Enqueue(Get("project"), Get("tool"), Get("detail")));
+                bool complete = root.TryGetProperty("complete", out var c) && c.ValueKind == JsonValueKind.True;
+                var answer = await await _ui.InvokeAsync(() => Enqueue(Get("project"), Get("tool"), Get("detail"), complete));
                 await writer.WriteLineAsync(answer);
             }
             catch (Exception ex) when (ex is IOException or JsonException or ObjectDisposedException) { /* o Claude Code desistiu */ }
         }
     }
 
-    Task<string> Enqueue(string project, string tool, string detail)
+    Task<string> Enqueue(string project, string tool, string detail, bool complete)
     {
         // Ilha escondida (tela cheia, "Esconder a ilha", virou alça): ninguém veria o pedido; o terminal pergunta na hora.
         if (!Application.Current.Windows.OfType<IslandWindow>().Any(w => w.IsVisible && !w.Tucked)) return Task.FromResult("ask");
-        var request = new Request(project, tool, detail, new TaskCompletionSource<string>());
+        var request = new Request(project, tool, detail, complete, new TaskCompletionSource<string>());
         _queue.Add(request);
         Show();
         _ = Task.Delay(IslandWait).ContinueWith(_ => _ui.InvokeAsync(() => Resolve(request, "ask")));
         return request.Answer.Task;
     }
 
+    // O clique vale para o pedido que está na tela, e só depois de ele ficar 600 ms à vista (botões travados até lá):
+    // clique duplo com dois na fila, ou um pedido surgindo debaixo do cursor, não aprovam o que ninguém leu.
     void Answer(string decision)
     {
-        if (_queue.Count > 0) Resolve(_queue[0], decision);
+        if (_buttons.IsEnabled && _shown != null) Resolve(_shown, decision);
     }
 
     void Resolve(Request request, string decision)
@@ -170,15 +220,27 @@ sealed class ClaudePermissionModule : IIslandModule
 
     void Show()
     {
-        if (_queue.Count > 0)
+        var r = _queue.Count > 0 ? _queue[0] : null;
+        if (r != null)
         {
-            var r = _queue[0];
             _compactText.Text = L.F("Claude quer usar {0}", r.Tool);
             _title.Text = L.F("Claude · {0} quer usar {1}", r.Project.Length > 0 ? r.Project : L.T("sessão"), r.Tool);
-            _detail.Text = r.Detail;
+            _detail.Text = Visible(r.Detail);
             _more.Text = _queue.Count > 1 ? L.F("+{0} na fila", _queue.Count - 1) : "";
+            // Permitir só com o pedido inteiro à vista, sem rolar; senão sobram Negar e No terminal.
+            bool whole = r.Complete && Lines(_detail.Text) <= MaxLines;
+            _allow.Visibility = whole ? Visibility.Visible : Visibility.Collapsed;
+            _tooLong.Visibility = whole ? Visibility.Collapsed : Visibility.Visible;
         }
-        _view.Visibility = _queue.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (r != _shown)
+        {
+            _shown = r;
+            _arm.Stop();
+            _buttons.IsEnabled = false;
+            _buttons.Opacity = 0.45;
+            if (r != null) _arm.Start();
+        }
+        _view.Visibility = r != null ? Visibility.Visible : Visibility.Collapsed;
         Changed?.Invoke();
     }
 }

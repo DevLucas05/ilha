@@ -351,3 +351,4 @@ Abre numa janela; minimizar continua tocando, fechar para	Opens in a window; min
 O WebView2 do Windows não abriu: {0}	Windows' WebView2 didn't open: {0}
 Brilho	Glow
 Um brilho na cor de destaque respira dentro da ilha, cresce com o som e segue o mouse	A glow in the accent color breathes inside the island, grows with sound and follows the mouse
+Longo demais para conferir aqui: use o terminal	Too long to check here: use the terminal
