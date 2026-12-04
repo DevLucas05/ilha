@@ -72,6 +72,38 @@ sealed class SettingsWindow : Window
         _open.Activate();
     }
 
+#if DEBUG
+    /// <summary>Teste visual: o conteúdo inteiro da janela (sem rolar), com o fundo dela, num PNG; fecha o app.</summary>
+    public static void RenderToFile(string path)
+    {
+        var window = new SettingsWindow { ShowActivated = false };
+        window.Show();
+        window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+        {
+            // Pelo VisualBrush: RenderTargetBitmap direto no painel desenha com a margem dele e corta a borda direita.
+            var panel = (FrameworkElement)((ScrollViewer)window.Content).Content;
+            var area = new Rect(0, 0, Math.Ceiling(panel.ActualWidth), Math.Ceiling(panel.ActualHeight));
+            var drawn = new DrawingVisual();
+            using (var dc = drawn.RenderOpen())
+            {
+                dc.DrawRectangle(window.Background, null, area);
+                dc.DrawRectangle(new VisualBrush(panel), null, area);
+            }
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)area.Width, (int)area.Height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(drawn);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(bitmap) } };
+            using (var file = System.IO.File.Create(path)) png.Save(file);
+            // E como aparece: a parte visível, com a barra de rolagem.
+            var view = (FrameworkElement)window.Content;
+            var shot = new System.Windows.Media.Imaging.RenderTargetBitmap((int)view.ActualWidth, (int)view.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            shot.Render(view);
+            var png2 = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(shot) } };
+            using (var file = System.IO.File.Create(System.IO.Path.ChangeExtension(path, ".janela.png"))) png2.Save(file);
+            Application.Current.Shutdown();
+        });
+    }
+#endif
+
     SettingsWindow()
     {
         Title = L.T("Ilha — Configurações");

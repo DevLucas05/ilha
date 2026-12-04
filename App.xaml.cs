@@ -56,6 +56,13 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Janela de Configurações inteira num PNG (com a ilha aberta, para a lista de abas). Ilha.exe --render-settings saida.png
+        if (e.Args is ["--render-settings", var settingsOut])
+        {
+            new IslandWindow(Modules()).Show();
+            SettingsWindow.RenderToFile(settingsOut);
+            return;
+        }
         // Fila do Permitir/Negar com cliques simulados (sem hook nem pipe). Ilha.exe --permission-probe saida.txt
         if (e.Args is ["--permission-probe", var permissionOut])
         {
