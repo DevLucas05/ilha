@@ -19,7 +19,11 @@ sealed class NotificationsModule : IIslandModule
     static readonly string[] Messengers = ["WhatsApp", "Discord", "Telegram", "Viber", "Signal", "Teams", "Slack", "Messenger"];
 
     readonly UserNotificationListener _listener = UserNotificationListener.Current;
-    readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(3) };
+    // Cada leitura traz todas as notificações da Central de Ações com o conteúdo, por RPC (~35 ms de CPU somando a
+    // thread do Windows que faz a chamada): a cada 5 s com alguém no PC, a cada 30 s ausente há 5 min, e nenhuma em
+    // tela cheia (a ilha está escondida; o que chegar aparece como novo quando ela voltar).
+    readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(5) };
+    int _awayTicks;
     readonly DispatcherTimer _notice = new() { Interval = TimeSpan.FromSeconds(6) };
     readonly HashSet<uint> _seen = [];
     readonly Dictionary<uint, Toast?> _read = [];
@@ -50,7 +54,12 @@ sealed class NotificationsModule : IIslandModule
         var scroll = new ScrollViewer { MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _cards };
         ExpandedView = new StackPanel { Children = { _counters, _empty, scroll } };
         _notice.Tick += (_, _) => { _notice.Stop(); Changed?.Invoke(); };
-        _poll.Tick += async (_, _) => await PollAsync();
+        _poll.Tick += async (_, _) =>
+        {
+            if (Native.FullscreenInFront()) return;
+            if (Native.IdleMilliseconds() > 300_000 && ++_awayTicks % 6 != 0) return;
+            await PollAsync();
+        };
         _poll.Start();
         _ = PollAsync();
     }
