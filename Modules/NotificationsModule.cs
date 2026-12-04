@@ -22,6 +22,7 @@ sealed class NotificationsModule : IIslandModule
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(3) };
     readonly DispatcherTimer _notice = new() { Interval = TimeSpan.FromSeconds(6) };
     readonly HashSet<uint> _seen = [];
+    readonly Dictionary<uint, Toast?> _read = [];
     readonly StackPanel _cards = new();
     readonly WrapPanel _counters = new() { Margin = new Thickness(0, 0, 0, 6) };
     readonly TextBlock _empty = Ui.Label(12, Ui.Dim), _compactText = Ui.Label(12, Ui.Text);
@@ -71,7 +72,19 @@ sealed class NotificationsModule : IIslandModule
         IReadOnlyList<UserNotification> raw;
         try { raw = await _listener.GetNotificationsAsync(NotificationKinds.Toast); }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { return; }
-        var toasts = raw.Select(Read).OfType<Toast>().OrderByDescending(t => t.At).ToList();
+        // Cada aviso é lido uma vez: ler todos a cada 3 s (texto, app e hora, um pedido ao Windows por campo)
+        // segurava a interface ~190 ms. Os que saíram da Central de Ações saem daqui também.
+        var ids = new HashSet<uint>();
+        var toasts = new List<Toast>();
+        foreach (var n in raw)
+        {
+            uint id = n.Id;
+            ids.Add(id);
+            if (!_read.TryGetValue(id, out var toast)) _read[id] = toast = Read(n);
+            if (toast != null) toasts.Add(toast);
+        }
+        foreach (var gone in _read.Keys.Where(id => !ids.Contains(id)).ToList()) _read.Remove(gone);
+        toasts = toasts.OrderByDescending(t => t.At).ToList();   // estável: a lista na tela não se refaz à toa
         // Primeira leitura: o que já estava na Central de Ações não é novidade.
         var fresh = _first ? [] : toasts.Where(t => !_seen.Contains(t.Id)).ToList();
         _first = false;
