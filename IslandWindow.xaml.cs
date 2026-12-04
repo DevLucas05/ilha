@@ -101,7 +101,6 @@ public partial class IslandWindow : Window
         ((Grid)Island.Child).Children.Insert(0, _glow);   // atrás de tudo
         _glow.Background = _glowLight;
         ((Grid)Content).Children.Add(_pet);   // fora do entalhe, à esquerda
-        _auraTick.Tick += (_, _) => AuraFrame();
         WireFileDrop();
         UpdateStatus();
         OnModuleChanged();
@@ -382,7 +381,7 @@ public partial class IslandWindow : Window
         _petOn = Settings.Pet != "";
         _liquidOn = Settings.Liquid;
         _pet.Margin = new Thickness(0, (_floating ? FloatGap : 0) + (CompactH - PetLayer.H) / 2, CompactW + 2 * 8 + PetLayer.W, 0);
-        if (_auraOn || _petOn || _glowOn) _auraTick.Start(); else _auraTick.Stop();
+        if (_auraOn || _petOn || _glowOn) Frames.Run(this, AuraFrame, _auraEvery); else Frames.Stop(this);
         if (!_auraOn) _aura.Opacity = 0;
         if (!_glowOn) _glow.Opacity = 0;
         ApplyTabs();
@@ -734,25 +733,25 @@ public partial class IslandWindow : Window
     // Aura (Aparência): a borda acende com o som que está tocando (pico da saída padrão, sem pacote), na cor de destaque.
     // Por dentro da borda: brilho por fora teria pixels semitransparentes em volta, e eles bloqueariam cliques.
     readonly Border _aura = new() { BorderThickness = new Thickness(1.5), BorderBrush = Ui.Accent, Opacity = 0, IsHitTestVisible = false };
-    readonly DispatcherTimer _auraTick = new() { Interval = TimeSpan.FromMilliseconds(33) };
     double _auraLevel;
     bool _auraOn;
+    TimeSpan _auraEvery = Frames.Fast;   // o passo que a aura pede ao relógio dos quadros (Frames)
 
-    void AuraFrame()
+    void AuraFrame(double dt)
     {
         float peak = CoreAudio.Peak();
-        _auraLevel = peak > _auraLevel ? peak : _auraLevel * 0.86;   // sobe na hora, desce devagar
+        _auraLevel = peak > _auraLevel ? peak : _auraLevel * Math.Pow(0.86, dt / 0.033);   // sobe na hora, desce devagar
         double target = !_auraOn || Tucked || !IsVisible ? 0 : Math.Min(1, _auraLevel * 1.5);
         if (Math.Abs(_aura.Opacity - target) > 0.01) _aura.Opacity = target;
         GlowFrame(Math.Min(1, _auraLevel * 1.5));
         if (_petOn && IsVisible) { var c = Forms.Cursor.Position; _pet.Frame(_auraLevel, new Point(c.X, c.Y), Native.IdleMilliseconds(), Ui.Motion, _urgent); }
         // Sem som, fechada e sem personagem: 10 quadros por segundo bastam (o brilho respira devagar e a aura está
-        // apagada). Cada quadro redesenha a janela transparente inteira; o som ou a abertura voltam a 30 na hora.
-        var next = _auraLevel < 0.02 && !_open && !_petOn ? AuraIdle : AuraFast;
-        if (_auraTick.Interval != next) _auraTick.Interval = next;
+        // apagada); o som ou a abertura voltam a 30 na hora. Outro efeito pedindo 30 traz a aura junto, no mesmo quadro.
+        var next = _auraLevel < 0.02 && !_open && !_petOn ? AuraIdle : Frames.Fast;
+        if (next != _auraEvery) { _auraEvery = next; Frames.Run(this, AuraFrame, next); }
     }
 
-    static readonly TimeSpan AuraFast = TimeSpan.FromMilliseconds(33), AuraIdle = TimeSpan.FromMilliseconds(100);
+    static readonly TimeSpan AuraIdle = TimeSpan.FromMilliseconds(100);
 
     // Brilho (Aparência), à moda do "aura" (Core Glow) e do "Glow" do 21st.dev: um núcleo de luz em gradiente radial,
     // a cor de destaque clareada no meio e pura em volta, subindo do pé da ilha. Respira devagar, passeia de um lado

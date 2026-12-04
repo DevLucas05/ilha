@@ -3,8 +3,56 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Ilha;
+
+/// <summary>
+/// Um relógio só para o que se mexe sem parar (brilho, aura, personagem, onda e disco da música, arco do Claude,
+/// estações). Cada quadro da ilha custa quase o mesmo ao driver de vídeo, seja qual for o tamanho da mudança (janela
+/// transparente: a superfície da placa é travada e copiada de volta), e com um relógio por efeito os passos
+/// desalinhados viravam quadros separados (~76 por segundo com música tocando, no --profile). Aqui todos mudam no
+/// mesmo passo e o WPF desenha uma vez. O passo é o mais curto que alguém pediu; cada um recebe os segundos desde o
+/// passo anterior, então anda na mesma velocidade em qualquer ritmo.
+/// </summary>
+static class Frames
+{
+    public static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(33);
+
+    static readonly DispatcherTimer Timer = new();
+    static readonly Dictionary<object, (Action<double> Frame, TimeSpan Every)> Running = [];
+    static readonly Stopwatch Clock = Stopwatch.StartNew();
+    static Action<double>[] _frames = [];
+    static double _last;
+
+    static Frames() => Timer.Tick += (_, _) =>
+    {
+        double now = Clock.Elapsed.TotalSeconds, dt = Math.Min(now - _last, 0.25);
+        _last = now;
+        foreach (var frame in _frames) frame(dt);   // cópia: um efeito pode ligar ou desligar outro no meio
+    };
+
+    /// <summary>Liga <paramref name="owner"/> (ou só muda o passo que ele pede).</summary>
+    public static void Run(object owner, Action<double> frame, TimeSpan every)
+    {
+        Running[owner] = (frame, every);
+        Update();
+    }
+
+    public static void Stop(object owner)
+    {
+        if (Running.Remove(owner)) Update();
+    }
+
+    static void Update()
+    {
+        _frames = Running.Values.Select(r => r.Frame).ToArray();
+        if (_frames.Length == 0) { Timer.Stop(); return; }
+        var every = Running.Values.Min(r => r.Every);
+        if (Timer.Interval != every) Timer.Interval = every;
+        if (!Timer.IsEnabled) { _last = Clock.Elapsed.TotalSeconds; Timer.Start(); }
+    }
+}
 
 /// <summary>
 /// Barra fina que dá para arrastar: posição da música, volume. Arrastando dispara Changed (ao vivo); ao soltar,

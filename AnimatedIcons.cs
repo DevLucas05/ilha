@@ -172,16 +172,12 @@ sealed class SpinnerCheckIcon : MorphIcon
         }
     }
 
-    // Gira só trabalhando e na tela: escondido (a compacta mostrando a música, ilha aberta noutra aba) o relógio da
-    // animação seguia pedindo quadros ao WPF. 24 por segundo bastam para um arco girando.
+    // Gira só trabalhando e na tela: escondido (a compacta mostrando a música, ilha aberta noutra aba) seguia pedindo
+    // quadros. No relógio dos quadros (Frames), no mesmo passo do brilho: uma volta por segundo.
     void Spin()
     {
-        bool on = _done == false && IsVisible && Ui.Motion;
-        if (on == _spin.HasAnimatedProperties) return;
-        if (!on) { _spin.BeginAnimation(RotateTransform.AngleProperty, null); return; }
-        var spin = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(spin, 24);
-        _spin.BeginAnimation(RotateTransform.AngleProperty, spin);
+        if (_done == false && IsVisible && Ui.Motion) Frames.Run(this, dt => _spin.Angle = (_spin.Angle + 360 * dt) % 360, Frames.Fast);
+        else Frames.Stop(this);
     }
 }
 

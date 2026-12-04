@@ -24,7 +24,8 @@ sealed class SeasonLayer : Canvas
     }
 
     static readonly Random Dice = new();
-    readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(66) };
+    static readonly TimeSpan Every = TimeSpan.FromMilliseconds(66);
+    bool _running;
     readonly List<Particle> _particles = [];
     Season _season;
     double _t;
@@ -40,7 +41,6 @@ sealed class SeasonLayer : Canvas
         IsHitTestVisible = false;
         ClipToBounds = true;
         Opacity = 0.55;
-        _tick.Tick += (_, _) => Step();
     }
 
     /// <summary>Estação pelos meses inteiros (estações meteorológicas: "dezembro é verão" no Brasil).</summary>
@@ -54,13 +54,14 @@ sealed class SeasonLayer : Canvas
     /// <summary>Liga ou desliga (compacta e com a opção ligada); ligando, refaz as partículas da estação de hoje.</summary>
     public void Run(bool on, bool southern)
     {
-        if (!on) { _tick.Stop(); Children.Clear(); _particles.Clear(); return; }
-        if (_tick.IsEnabled) return;
+        if (!on) { _running = false; Frames.Stop(this); Children.Clear(); _particles.Clear(); return; }
+        if (_running) return;
+        _running = true;
         _season = Of(DateTime.Today, southern);
         Children.Clear();
         _particles.Clear();
         for (int i = 0; i < 9; i++) Add(spread: true);
-        _tick.Start();
+        Frames.Run(this, Step, Every);   // 15 por segundo, no mesmo passo do brilho (Frames)
     }
 
     void Add(bool spread)
@@ -88,9 +89,8 @@ sealed class SeasonLayer : Canvas
 
     static Color Leaf() => Dice.Next(3) switch { 0 => Color.FromRgb(0xE8, 0x7A, 0x2E), 1 => Color.FromRgb(0xC0, 0x45, 0x2A), _ => Color.FromRgb(0xD9, 0xA4, 0x41) };
 
-    void Step()
+    void Step(double dt)
     {
-        const double dt = 0.066;
         _t += dt;
         double h = ActualHeight, w = ActualWidth;
         foreach (var p in _particles)

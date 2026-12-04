@@ -431,37 +431,22 @@ sealed class MusicModule : IIslandModule
 
     // Ondinha ao som (Atoll): enquanto toca, as barras seguem o pico real da saída de áudio a 30 fps
     // (cada quadro redesenha a janela transparente inteira, então não mais que isso).
-    readonly DispatcherTimer _waveTick = new() { Interval = TimeSpan.FromMilliseconds(33) };
     readonly double[] _barLevels = new double[4];
     static readonly double[] BarWeights = [0.75, 1.0, 0.85, 0.6];
 
     // Gira e ondula só tocando e com a compacta da música na tela: escondida (outra atividade na compacta, ilha
-    // aberta, tela cheia) o disco e a onda seguiam pedindo quadros.
+    // aberta, tela cheia) o disco e a onda seguiam pedindo quadros. No relógio dos quadros (Frames), junto com o
+    // brilho: o disco era uma animação do WPF a 30 fps e a onda um timer à parte, e os dois viravam quadros separados.
     void AnimateWave(bool on)
     {
-        if (on && Ui.Motion && CompactView.IsVisible)
-        {
-            if (_waveTick.IsEnabled) return;
-            if (!_spin.HasAnimatedProperties)
-            {
-                var spin = new DoubleAnimation(_spin.Angle, _spin.Angle + 360, TimeSpan.FromSeconds(8)) { RepeatBehavior = RepeatBehavior.Forever };
-                Timeline.SetDesiredFrameRate(spin, 30);
-                _spin.BeginAnimation(RotateTransform.AngleProperty, spin);
-            }
-            _waveTick.Tick -= WaveFrame;
-            _waveTick.Tick += WaveFrame;
-            _waveTick.Start();
-            return;
-        }
-        _waveTick.Stop();
+        if (on && Ui.Motion && CompactView.IsVisible) { Frames.Run(this, WaveFrame, Frames.Fast); return; }
+        Frames.Stop(this);   // pausou: o disco para onde estava
         foreach (var bar in _bars) bar.ScaleY = on ? 0.6 : 0.3;
-        double angle = _spin.Angle;   // pausou: o disco para onde estava
-        _spin.BeginAnimation(RotateTransform.AngleProperty, null);
-        _spin.Angle = angle % 360;
     }
 
-    void WaveFrame(object? sender, EventArgs e)
+    void WaveFrame(double dt)
     {
+        _spin.Angle = (_spin.Angle + 45 * dt) % 360;   // uma volta em 8 s
         float peak = CoreAudio.Peak();
         for (int i = 0; i < _bars.Length; i++)
         {
