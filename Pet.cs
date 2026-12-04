@@ -57,8 +57,8 @@ sealed class PetLayer : Canvas
     public const double W = 28, H = 26;
     const long SleepAfterMs = 60_000, ClickMs = 1500, DizzyMs = 3000, TripleClickMs = 1200, LoveAfterMs = 2000;
     static readonly Point[] EyeAt = [new(10, 15), new(18, 15)];
-    static readonly Brush Heart = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x7A)));
-    static readonly Brush AlertColor = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)));
+    static readonly Brush Heart = Ui.Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x7A)));
+    static readonly Brush AlertColor = Ui.Orange;
 
     readonly Path _body = new() { StrokeThickness = 1 }, _extra = new() { IsHitTestVisible = false };
     readonly Ellipse _shine = new() { Width = 2.6, Height = 4.2, Fill = Brushes.White, Opacity = 0.55, IsHitTestVisible = false };
@@ -148,10 +148,10 @@ sealed class PetLayer : Canvas
             Visibility = _character == null ? Visibility.Collapsed : Visibility.Visible;
             if (_character is not { } c) return;
             _body.Data = c.Body.Select(Geometry.Parse).Aggregate((a, b) => new CombinedGeometry(GeometryCombineMode.Union, a, b));
-            _body.Fill = c.Accent ? Ui.Accent : Frozen(new SolidColorBrush(c.Fill));
+            _body.Fill = c.Accent ? Ui.Accent : Ui.Frozen(new SolidColorBrush(c.Fill));
             _body.Stroke = Ui.Track;
             _extra.Data = c.Extra == null ? null : Geometry.Parse(c.Extra);
-            _extra.Fill = c.ExtraFill is { } extra ? Frozen(new SolidColorBrush(extra)) : Ui.Accent;
+            _extra.Fill = c.ExtraFill is { } extra ? Ui.Frozen(new SolidColorBrush(extra)) : Ui.Accent;
             _shine.Visibility = c.Shine ? Visibility.Visible : Visibility.Collapsed;
             _face = c.DarkFace ? Brushes.Black : Brushes.White;
             _mouth.Stroke = _brows.Stroke = _face;
@@ -332,8 +332,6 @@ sealed class PetLayer : Canvas
     }
 
     static Ellipse Eye(double rx, double ry, Brush fill) => new() { Width = rx * 2, Height = ry * 2, Fill = fill, IsHitTestVisible = false };
-
-    static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     static Path Glyph() => new() { StrokeThickness = 1.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false };
 

@@ -66,20 +66,20 @@ sealed class AppearanceModule : IIslandModule
         AddRow(L.T("Destaque"), SettingsWindow.SwatchRow(L.T("Cor de destaque"), SettingsWindow.AccentColors, () => Settings.AccentColor, v => Settings.AccentColor = v, 24, Ui.Text));
         AddRow(L.T("Fundo"), SettingsWindow.SwatchRow(L.T("Cor do fundo"), SettingsWindow.BackgroundColors, () => Settings.BackgroundColor, v => Settings.BackgroundColor = v, 24, Ui.Text));
 
-        _notch = Chip(L.T("Entalhe"), () => Settings.Floating = false);
-        _floating = Chip(L.T("Flutuante"), () => Settings.Floating = true);
+        _notch = Ui.Chip(L.T("Entalhe"), () => Settings.Floating = false);
+        _floating = Ui.Chip(L.T("Flutuante"), () => Settings.Floating = true);
         AddRow(L.T("Forma"), new WrapPanel { Children = { _notch, _floating } });
 
         // Vidro e Sólido tiram a foto; Foto… escolhe um arquivo (a película da cor de fundo vai por cima).
-        _glass = Chip(L.T("Vidro"), () => { Settings.BackgroundImage = ""; Settings.SolidBackground = false; });
-        _solid = Chip(L.T("Sólido"), () => { Settings.BackgroundImage = ""; Settings.SolidBackground = true; });
-        _photo = Chip(L.T("Foto…"), PickPhoto);
+        _glass = Ui.Chip(L.T("Vidro"), () => { Settings.BackgroundImage = ""; Settings.SolidBackground = false; });
+        _solid = Ui.Chip(L.T("Sólido"), () => { Settings.BackgroundImage = ""; Settings.SolidBackground = true; });
+        _photo = Ui.Chip(L.T("Foto…"), PickPhoto);
         AddRow(L.T("Estilo"), new WrapPanel { Children = { _glass, _solid, _photo } });
 
         var fonts = new WrapPanel();
         foreach (var (name, family) in Fonts)
         {
-            var chip = Chip(name, () => Settings.FontName = family);
+            var chip = Ui.Chip(name, () => Settings.FontName = family);
             chip.FontFamily = new FontFamily(family + ", Segoe UI");   // cada opção aparece na própria fonte
             fonts.Children.Add(chip);
             _fonts.Add((chip, family));
@@ -87,36 +87,36 @@ sealed class AppearanceModule : IIslandModule
         AddRow(L.T("Fonte"), fonts);
 
         // As animações do Windows desligadas ("melhor desempenho") paravam a ilha inteira; aqui dá para mantê-la animada.
-        _followWindows = Chip(L.T("Seguir o Windows"), () => Settings.AlwaysAnimate = false);
-        _always = Chip(L.T("Sempre"), () => Settings.AlwaysAnimate = true);
+        _followWindows = Ui.Chip(L.T("Seguir o Windows"), () => Settings.AlwaysAnimate = false);
+        _always = Ui.Chip(L.T("Sempre"), () => Settings.AlwaysAnimate = true);
         AddRow(L.T("Animações"), new WrapPanel { Children = { _followWindows, _always } });
 
         // Liga e desliga cada um com um clique (aceso = ligado).
-        _aura = Chip("Aura", () => Settings.Aura = !Settings.Aura);
+        _aura = Ui.Chip("Aura", () => Settings.Aura = !Settings.Aura);
         _aura.ToolTip = L.T("A borda da ilha acende com o som que está tocando");
-        _seasons = Chip(L.T("Estações"), () => Settings.Seasons = !Settings.Seasons);
+        _seasons = Ui.Chip(L.T("Estações"), () => Settings.Seasons = !Settings.Seasons);
         _seasons.ToolTip = L.T("Partículas da estação do ano dentro da ilha compacta");
-        _glow = Chip(L.T("Brilho"), () => Settings.Glow = !Settings.Glow);
+        _glow = Ui.Chip(L.T("Brilho"), () => Settings.Glow = !Settings.Glow);
         _glow.ToolTip = L.T("Um brilho na cor de destaque respira dentro da ilha, cresce com o som e segue o mouse");
-        _liquid = Chip(L.T("Física"), () => Settings.Liquid = !Settings.Liquid);   // curto: os 4 efeitos cabem numa linha
+        _liquid = Ui.Chip(L.T("Física"), () => Settings.Liquid = !Settings.Liquid);   // curto: os 4 efeitos cabem numa linha
         _liquid.ToolTip = L.T("A ilha estica ao ser arrastada e balança ao parar");
         AddRow(L.T("Efeitos"), new WrapPanel { Children = { _aura, _glow, _seasons, _liquid } });
 
         // Personagem: "Nenhum" ou um dos desenhos; ‹ › trocam e o chip do meio mostra o desenho (8 não cabem em chips).
-        _noPet = Chip(L.T("Nenhum"), () => Settings.Pet = "");
-        _pet = Chip("", () => { if (Settings.Pet == "") Settings.Pet = PetLayer.Characters[0].Id; });
+        _noPet = Ui.Chip(L.T("Nenhum"), () => Settings.Pet = "");
+        _pet = Ui.Chip("", () => { if (Settings.Pet == "") Settings.Pet = PetLayer.Characters[0].Id; });
         _pet.Padding = new Thickness(6, 1, 10, 1);
-        var previousPet = Chip("‹", () => StepPet(-1));
-        var nextPet = Chip("›", () => StepPet(1));
+        var previousPet = Ui.Chip("‹", () => StepPet(-1));
+        var nextPet = Ui.Chip("›", () => StepPet(1));
         previousPet.ToolTip = nextPet.ToolTip = L.T("Trocar de personagem");
         AddRow(L.T("Personagem"), new WrapPanel { Children = { _noPet, previousPet, _pet, nextPet } });
 
-        var more = Chip(L.T("Mais opções…"), SettingsWindow.ShowOrFocus);
-        var reset = Chip(L.T("Restaurar"), Settings.ResetAppearance);   // curto: o chip do idioma cabe na mesma linha
+        var more = Ui.Chip(L.T("Mais opções…"), SettingsWindow.ShowOrFocus);
+        var reset = Ui.Chip(L.T("Restaurar"), Settings.ResetAppearance);   // curto: o chip do idioma cabe na mesma linha
         reset.ToolTip = L.T("Restaurar a aparência padrão");
         // Idioma: o chip mostra o outro idioma; clicar troca e reabre a ilha (os textos são lidos ao abrir).
         var next = L.Available[(Array.FindIndex(L.Available, l => l.Code == Settings.Language) + 1) % L.Available.Length];
-        var language = Chip(next.Name, () => { Settings.Language = next.Code; App.Restart(); });
+        var language = Ui.Chip(next.Name, () => { Settings.Language = next.Code; App.Restart(); });
         language.ToolTip = L.F("Mudar o idioma para {0} (reabre a ilha)", next.Name);
         AddRow("", new WrapPanel { Children = { more, reset, language } });
 
@@ -136,39 +136,27 @@ sealed class AppearanceModule : IIslandModule
         if (dialog.ShowDialog() == true) Settings.BackgroundImage = dialog.FileName;
     }
 
-    static Button Chip(string text, Action onClick)
-    {
-        var b = Ui.Button(text, 12, onClick, text: true);
-        b.Margin = new Thickness(0, 0, 6, 4);
-        return b;
-    }
-
-    static SolidColorBrush Fixed(int rgb)
-    {
-        var b = new SolidColorBrush(Ui.Rgb(rgb));
-        b.Freeze();
-        return b;
-    }
+    static SolidColorBrush Fixed(int rgb) => Ui.Frozen(new SolidColorBrush(Ui.Rgb(rgb)));
 
     // Escolhido = aceso, na cor do texto com o texto na cor do fundo, como os botões ligados da aba Controles.
     void Mark()
     {
         bool photo = Settings.BackgroundImage.Length > 0, solid = Settings.SolidBackground;
         string font = Settings.FontName;
-        Light(_glass, !photo && !solid);
-        Light(_solid, !photo && solid);
-        Light(_photo, photo);
-        Light(_notch, !Settings.Floating);
-        Light(_floating, Settings.Floating);
-        Light(_aura, Settings.Aura);
-        Light(_glow, Settings.Glow);
-        Light(_seasons, Settings.Seasons);
-        Light(_liquid, Settings.Liquid);
-        Light(_followWindows, !Settings.AlwaysAnimate);
-        Light(_always, Settings.AlwaysAnimate);
-        foreach (var (button, family) in _fonts) Light(button, family == font);
-        Light(_noPet, Settings.Pet == "");
-        Light(_pet, Settings.Pet != "");
+        Ui.Light(_glass, !photo && !solid);
+        Ui.Light(_solid, !photo && solid);
+        Ui.Light(_photo, photo);
+        Ui.Light(_notch, !Settings.Floating);
+        Ui.Light(_floating, Settings.Floating);
+        Ui.Light(_aura, Settings.Aura);
+        Ui.Light(_glow, Settings.Glow);
+        Ui.Light(_seasons, Settings.Seasons);
+        Ui.Light(_liquid, Settings.Liquid);
+        Ui.Light(_followWindows, !Settings.AlwaysAnimate);
+        Ui.Light(_always, Settings.AlwaysAnimate);
+        foreach (var (button, family) in _fonts) Ui.Light(button, family == font);
+        Ui.Light(_noPet, Settings.Pet == "");
+        Ui.Light(_pet, Settings.Pet != "");
         var shown = PetLayer.Characters.FirstOrDefault(c => c.Id == Settings.Pet) ?? PetLayer.Characters[0];
         var name = Ui.Label(12, _pet.Foreground);
         name.Text = L.T(shown.Name);
@@ -191,9 +179,4 @@ sealed class AppearanceModule : IIslandModule
         Settings.Pet = all[at < 0 ? (step > 0 ? 0 : all.Length - 1) : (at + step + all.Length) % all.Length].Id;
     }
 
-    static void Light(Button b, bool on)
-    {
-        b.Background = on ? Ui.Text : Ui.Track;
-        b.Foreground = on ? Ui.Back : Ui.Text;
-    }
 }
