@@ -198,9 +198,8 @@ sealed class MusicModule : IIslandModule
 
     Button PlayerChip(string text, string? id)
     {
-        var b = Ui.Button(text, 11, () => { _pinned = id; Pick(); }, text: true);
-        b.Margin = new Thickness(0, 0, 6, 4);
-        if (id == _pinned) { b.Background = Ui.Text; b.Foreground = Ui.Back; }
+        var b = Ui.Chip(text, () => { _pinned = id; Pick(); }, 11);
+        if (id == _pinned) Ui.Light(b, true);
         return b;
     }
 

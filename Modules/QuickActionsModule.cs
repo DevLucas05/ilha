@@ -58,11 +58,7 @@ sealed class QuickActionsModule : IIslandModule
         var actions = new WrapPanel { Margin = new Thickness(0, 4, 0, 6) };
         foreach (var (label, run) in new (string, Func<Task>)[]
                  { (L.T("Recorte"), RegionShot), (L.T("Tela inteira"), FullShot), (L.T("Texto"), ReadText), ("QR", ReadQr), (L.T("Cor"), PickColor) })
-        {
-            var b = Ui.Button(label, 12, () => Run(run), text: true);
-            b.Margin = new Thickness(0, 0, 6, 4);
-            actions.Children.Add(b);
-        }
+            actions.Children.Add(Ui.Chip(label, () => Run(run)));
         _open = Ui.Button(L.T("Abrir"), 11, Open, text: true);
         _open.Margin = new Thickness(8, 0, 0, 0);
         _edit = Ui.Button(L.T("Editar"), 11, () => { if (_shot != null && _target != null) new ScreenshotEditor(_shot, _target).Show(); }, text: true);
@@ -97,8 +93,7 @@ sealed class QuickActionsModule : IIslandModule
         foreach (var (text, hotkey) in new[]
                  { (s >= 60 ? L.F("Últimos {0} min", s / 60) : L.F("Últimos {0} s", s), Nvidia.SaveReplay), (L.T("Gravar / parar"), Nvidia.Record), (L.T("Replay liga/desliga"), Nvidia.ToggleReplay) })
         {
-            var b = Ui.Button(text, 12, () => PressNvidia(text, hotkey), text: true);
-            b.Margin = new Thickness(0, 0, 6, 4);
+            var b = Ui.Chip(text, () => PressNvidia(text, hotkey));
             if (Nvidia.Hotkey(hotkey) is { } keys) b.ToolTip = Nvidia.Describe(keys);
             row.Children.Add(b);
         }

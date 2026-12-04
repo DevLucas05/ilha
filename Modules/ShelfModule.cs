@@ -47,25 +47,18 @@ sealed class ShelfModule : IIslandModule
         _status.TextWrapping = TextWrapping.Wrap;
         _status.TextTrimming = TextTrimming.None;
         _status.Margin = new Thickness(0, 6, 0, 0);
-        _toPng = Action(L.T("Converter p/ PNG"), () => Convert(".png"));
-        _toJpg = Action(L.T("Converter p/ JPG"), () => Convert(".jpg"));
-        _actions.Children.Add(Action(L.T("Zipar"), Zip));
-        _actions.Children.Add(Action(L.T("Compartilhar"), Share));
+        _toPng = Ui.Chip(L.T("Converter p/ PNG"), () => Convert(".png"), 11);
+        _toJpg = Ui.Chip(L.T("Converter p/ JPG"), () => Convert(".jpg"), 11);
+        _actions.Children.Add(Ui.Chip(L.T("Zipar"), Zip, 11));
+        _actions.Children.Add(Ui.Chip(L.T("Compartilhar"), Share, 11));
         _actions.Children.Add(_toPng);
         _actions.Children.Add(_toJpg);
-        _actions.Children.Add(Action(L.T("Limpar"), () => { _items.Clear(); Save(); Rebuild(); }));
+        _actions.Children.Add(Ui.Chip(L.T("Limpar"), () => { _items.Clear(); Save(); Rebuild(); }, 11));
         var scroll = new ScrollViewer { MaxHeight = 190, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _rows };
         ExpandedView = new StackPanel { Children = { _empty, scroll, _actions, _status } };
         try { if (File.Exists(ListFile)) _items.AddRange(File.ReadAllLines(ListFile).Where(p => File.Exists(p) || Directory.Exists(p))); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _unread = true; }
         Rebuild();
-    }
-
-    static Button Action(string text, Action onClick)
-    {
-        var b = Ui.Button(text, 11, onClick, text: true);
-        b.Margin = new Thickness(0, 0, 6, 4);
-        return b;
     }
 
     public void TakeFiles(string[] files)

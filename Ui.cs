@@ -150,4 +150,19 @@ static class Ui
         b.Click += (_, _) => onClick();
         return b;
     }
+
+    /// <summary>Botão de texto numa fila que quebra linha (WrapPanel): a margem separa dos vizinhos.</summary>
+    public static Button Chip(string text, Action onClick, double size = 12)
+    {
+        var b = Button(text, size, onClick, text: true);
+        b.Margin = new Thickness(0, 0, 6, 4);
+        return b;
+    }
+
+    /// <summary>Ligado = aceso: fundo na cor do texto, texto na cor do fundo da ilha.</summary>
+    public static void Light(Button b, bool on)
+    {
+        b.Background = on ? Text : Track;
+        b.Foreground = on ? Back : Text;
+    }
 }

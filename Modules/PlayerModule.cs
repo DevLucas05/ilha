@@ -41,14 +41,14 @@ sealed class PlayerModule : IIslandModule
         var sites = new WrapPanel { Margin = new Thickness(0, 4, 0, 8) };
         foreach (var (name, url) in new[] { ("YouTube Music", "https://music.youtube.com/"), ("Spotify", "https://open.spotify.com/"), ("Deezer", "https://www.deezer.com/") })
         {
-            var site = Action(name, () => PlayerWindow.Open(url));
+            var site = Ui.Chip(name, () => PlayerWindow.Open(url));
             site.ToolTip = L.T("Abre numa janela; minimizar continua tocando, fechar para");
             sites.Children.Add(site);
         }
         var title = Ui.Label(12, Ui.Dim);
         title.Text = L.T("Músicas do computador");
-        var open = Action(L.T("Abrir músicas…"), Pick);
-        _stop = Action(L.T("Parar"), Stop);
+        var open = Ui.Chip(L.T("Abrir músicas…"), Pick);
+        _stop = Ui.Chip(L.T("Parar"), Stop);
         _status.TextWrapping = TextWrapping.Wrap;
         _status.TextTrimming = TextTrimming.None;
         ExpandedView = new StackPanel
@@ -57,13 +57,6 @@ sealed class PlayerModule : IIslandModule
             Children = { sitesTitle, sites, title, new WrapPanel { Margin = new Thickness(0, 4, 0, 2), Children = { open, _stop } }, _status },
         };
         Show();
-    }
-
-    static Button Action(string text, Action onClick)
-    {
-        var b = Ui.Button(text, 12, onClick, text: true);
-        b.Margin = new Thickness(0, 0, 6, 4);
-        return b;
     }
 
     void Pick()

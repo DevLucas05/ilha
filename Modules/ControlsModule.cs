@@ -80,12 +80,6 @@ sealed class ControlsModule : IIslandModule
         return row;
     }
 
-    static void Mark(Button b, bool on)
-    {
-        b.Background = on ? Ui.Text : Ui.Track;
-        b.Foreground = on ? Ui.Back : Ui.Text;
-    }
-
     // Primeiro clique arma ("Confirmar?"), o segundo em até 3 s executa; sem o segundo, volta ao normal.
     static Button Confirmed(string text, Action action, bool confirm)
     {
@@ -124,8 +118,8 @@ sealed class ControlsModule : IIslandModule
     {
         _wifi.Visibility = _wifiRadio == null ? Visibility.Collapsed : Visibility.Visible;
         _bluetooth.Visibility = _bluetoothRadio == null ? Visibility.Collapsed : Visibility.Visible;
-        Mark(_wifi, _wifiRadio?.State == RadioState.On);
-        Mark(_bluetooth, _bluetoothRadio?.State == RadioState.On);
+        Ui.Light(_wifi, _wifiRadio?.State == RadioState.On);
+        Ui.Light(_bluetooth, _bluetoothRadio?.State == RadioState.On);
         Changed?.Invoke();
     }
 
@@ -191,7 +185,7 @@ sealed class ControlsModule : IIslandModule
         if (_desktopClean) _taskbarStateBefore = (uint)SHAppBarMessage(4 /* ABM_GETSTATE */, ref bar);
         bar.Param = _desktopClean ? 1 /* ABS_AUTOHIDE */ : (IntPtr)_taskbarStateBefore;
         SHAppBarMessage(10 /* ABM_SETSTATE */, ref bar);
-        Mark(_clean, _desktopClean);
+        Ui.Light(_clean, _desktopClean);
     }
 
     // A lista de ícones da área de trabalho fica sob o Progman ou, com papel de parede animado, sob um WorkerW.
