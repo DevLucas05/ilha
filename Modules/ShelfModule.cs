@@ -143,7 +143,7 @@ sealed class ShelfModule : IIslandModule
             if ((e.GetPosition(row) - p).Length < 5) return;
             press = null;
             row.ReleaseMouseCapture();
-            var result = DragDrop.DoDragDrop(row, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy | DragDropEffects.Move);
+            DragDrop.DoDragDrop(row, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy | DragDropEffects.Move);
         };
         return row;
     }
@@ -220,11 +220,11 @@ sealed class ShelfModule : IIslandModule
                     args.Request.Data.Properties.Title = L.T("Prateleira da Ilha");
                     args.Request.Data.SetStorageItems(storage);
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileNotFoundException) { args.Request.FailWithDisplayText(L.T("Um arquivo da prateleira sumiu.")); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { args.Request.FailWithDisplayText(L.T("Um arquivo da prateleira sumiu.")); }
                 finally { deferral.Complete(); }
             };
         }
-        island.TakeFocus();   // peculiaridade: o painel só abre para a janela da frente; sem foco, o Windows ignora em silêncio
+        island.TakeKeyboard();   // peculiaridade: o painel só abre para a janela da frente; sem foco, o Windows ignora em silêncio
         DataTransferManagerInterop.ShowShareUIForWindow(hwnd);
     }
 

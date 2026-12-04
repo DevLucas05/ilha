@@ -89,7 +89,7 @@ static class Widgets
             "Relógio" => new ClockWidget(),
             "Sistema" => new SystemWidget(),
             "Notas" => new NoteWidget(id),
-            "Fotos" => new PhotoWidget(key.GetValue("Folder") as string),
+            "Fotos" => new PhotoWidget(),
             "Clima" => new WeatherWidget(),
             _ => null,
         };

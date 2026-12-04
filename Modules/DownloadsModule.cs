@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Ilha;
@@ -87,12 +86,6 @@ sealed class DownloadsModule : IIslandModule
     void Show()
     {
         _icon.Done = _justDone != null && _active.Count == 0;   // a seta desce e vira um visto
-        ShowText();
-    }
-
-    void ShowText()
-    {
-        var before = _rows.Visibility;
         if (_justDone != null && _active.Count == 0) _compactText.Text = L.F("Concluído: {0}", _justDone);
         else if (_active.Count > 0)
         {

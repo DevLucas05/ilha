@@ -146,7 +146,7 @@ sealed class AgentModule : IIslandModule
     // avisa nada, então a ilha diz onde ligar (a configuração é de privacidade do usuário: a ilha não muda).
     void Dictate()
     {
-        Application.Current.Windows.OfType<IslandWindow>().FirstOrDefault()?.TakeFocus();
+        Application.Current.Windows.OfType<IslandWindow>().FirstOrDefault()?.TakeKeyboard();
         _input.Focus();
         Keyboard.Focus(_input);
         using var speech = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy");

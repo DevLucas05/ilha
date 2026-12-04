@@ -55,7 +55,7 @@ sealed class NoteWidget : Grid
 }
 
 /// <summary>
-/// Fotos da pasta Imagens (ou a do valor "Folder" do widget no registro), trocando a cada 10 s com um esmaecer.
+/// Fotos da pasta Imagens, trocando a cada 10 s com um esmaecer.
 /// "Neste dia": fotos deste mesmo dia em anos anteriores vêm primeiro, com o ano na legenda (data do arquivo).
 /// </summary>
 sealed class PhotoWidget : Grid
@@ -70,7 +70,7 @@ sealed class PhotoWidget : Grid
     static PhotoWidget() =>
         Debug.Assert(Order([("a", new DateTime(2020, 1, 5)), ("b", new DateTime(2023, 12, 3))], new DateTime(2026, 12, 3))[0].Path == "b");
 
-    public PhotoWidget(string? folder)
+    public PhotoWidget()
     {
         ClipToBounds = true;
         _caption.Foreground = Ui.Text;
@@ -82,7 +82,7 @@ sealed class PhotoWidget : Grid
             Padding = new Thickness(6, 2, 6, 2), Child = _caption,
         });
         _caption.Text = L.T("Procurando fotos…");
-        string dir = folder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        string dir = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
         _next.Tick += (_, _) => Show(_index + 1);
         Widgets.Run(this, _next, () => _photos.Count > 1);
         bool closed = false;

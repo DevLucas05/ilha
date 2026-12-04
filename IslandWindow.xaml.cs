@@ -44,17 +44,6 @@ public partial class IslandWindow : Window
     /// <summary>Virou alça: para quem pergunta se dá para mostrar algo (pedido de permissão do Claude), conta como escondida.</summary>
     public bool Tucked { get; private set; }
 
-    /// <summary>A ilha compacta na tela, em DIPs, para a mini-ilha encostar do lado; null aberta, alça ou escondida.</summary>
-    public Rect? CompactRect
-    {
-        get
-        {
-            if (!IsVisible || _open || Tucked || Openness > 0.01) return null;
-            double s = Width / BaseWidth;
-            return new Rect(Left + (Width - CompactW * s) / 2, Top + (_floating ? FloatGap * s : 0), CompactW * s, CompactH * s);
-        }
-    }
-
     void SetTucked(bool tucked)
     {
         if (Tucked == tucked) return;
@@ -396,7 +385,7 @@ public partial class IslandWindow : Window
         if (_auraOn || _petOn || _glowOn) _auraTick.Start(); else _auraTick.Stop();
         if (!_auraOn) _aura.Opacity = 0;
         if (!_glowOn) _glow.Opacity = 0;
-        if (_tabButtons.Count > 0) ApplyTabs();
+        ApplyTabs();
         Island.Margin = new Thickness(0, _floating ? FloatGap : 0, 0, 0);
         Island.BorderThickness = _floating ? new Thickness(1) : new Thickness(1, 0, 1, 1);
         ApplyOpenness();
@@ -626,12 +615,10 @@ public partial class IslandWindow : Window
     }
 
     /// <summary>
-    /// Põe a ilha em primeiro plano por um instante (até perder o foco). Para o painel Compartilhar do Windows, que
-    /// só aparece para a janela da frente e ignora em silêncio uma janela que nunca pega o foco.
+    /// Põe a ilha em primeiro plano com o teclado (até perder o foco): campo de texto clicado, e o painel Compartilhar
+    /// do Windows, que só aparece para a janela da frente e ignora em silêncio uma janela que nunca pega o foco.
     /// </summary>
-    public void TakeFocus() => TakeKeyboard();
-
-    void TakeKeyboard()
+    public void TakeKeyboard()
     {
         if (_hasKeyboard) return;
         _hasKeyboard = true;
@@ -763,7 +750,7 @@ public partial class IslandWindow : Window
     void GlowFrame(double level)
     {
         if (!_glowOn || Tucked || !IsVisible) { if (_glow.Opacity != 0) _glow.Opacity = 0; return; }
-        var accent = ((SolidColorBrush)Ui.Accent).Color;
+        var accent = Ui.Accent.Color;
         if (accent != _glowColor) { _glowColor = accent; _glowLight.GradientStops = GlowStops(accent); }
         // Parado, sem som e fechada: 15 quadros por segundo bastam para respirar devagar.
         if (Ui.Motion && ++_glowFrames % 2 == 1 && level < 0.02 && !_open) return;

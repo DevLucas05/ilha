@@ -24,7 +24,6 @@ sealed class ClipboardModule : IIslandModule
     readonly HwndSource _listener;
     readonly List<Item> _items = [];
     readonly StackPanel _list = new();
-    readonly ScrollViewer _scroll;
     bool _writingOurs;   // a própria ilha está copiando: não volta como item novo
 
     record Item(string? Text, StringCollection? Files)
@@ -52,7 +51,7 @@ sealed class ClipboardModule : IIslandModule
         title.Text = L.T("Área de transferência");
         var clear = Ui.Button(L.T("Limpar"), 11, () => { _items.Clear(); Rebuild(); }, text: true);
         clear.HorizontalAlignment = HorizontalAlignment.Right;
-        _scroll = new ScrollViewer { MaxHeight = 170, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _list, Margin = new Thickness(0, 4, 0, 10) };
+        var scroll = new ScrollViewer { MaxHeight = 170, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _list, Margin = new Thickness(0, 4, 0, 10) };
 
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (label, kind) in new[] { (L.T("MAIÚSCULAS"), "upper"), (L.T("minúsculas"), "lower"), (L.T("Título"), "title"), (L.T("Limpar espaços"), "clean") })
@@ -64,7 +63,7 @@ sealed class ClipboardModule : IIslandModule
         var toolsTitle = Ui.Label(12, Ui.Dim);
         toolsTitle.Text = L.T("No último texto copiado");
         toolsTitle.Margin = new Thickness(0, 0, 0, 4);
-        ExpandedView = new StackPanel { Children = { new Grid { Children = { title, clear } }, _scroll, toolsTitle, tools } };
+        ExpandedView = new StackPanel { Children = { new Grid { Children = { title, clear } }, scroll, toolsTitle, tools } };
 
         // Janela só de mensagens para receber WM_CLIPBOARDUPDATE.
         _listener = new HwndSource(new HwndSourceParameters("IlhaClipboard") { ParentWindow = new IntPtr(-3) /* HWND_MESSAGE */ });
