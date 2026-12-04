@@ -18,6 +18,9 @@ sealed class MicCameraModule : IIslandModule
     static readonly Brush MicColor = Ui.Orange, CameraColor = Ui.Green;
 
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    // O Windows avisa quando algo muda no ConsentStore: ler ~120 chaves a cada segundo pesava na thread da interface.
+    readonly RegistryKey? _store = Registry.CurrentUser.OpenSubKey(Store);
+    readonly AutoResetEvent _storeChanged = new(false);
     readonly Ellipse _compactMic = Dot(MicColor), _compactCamera = Dot(CameraColor);
     readonly TextBlock _compactApps = Ui.Label(12, Ui.Text);
     readonly TextBlock _micApps = Ui.Label(12, Ui.Dim), _cameraApps = Ui.Label(12, Ui.Dim);
@@ -47,9 +50,19 @@ sealed class MicCameraModule : IIslandModule
         _cameraRow = Row(CameraColor, _cameraApps);
         ExpandedView = new StackPanel { Children = { _micRow, _cameraRow } };
         _timer.Tick += (_, _) => Update();
-        _timer.Start();
+        var ui = Dispatcher.CurrentDispatcher;
+        if (WatchStore())
+            ThreadPool.RegisterWaitForSingleObject(_storeChanged, (_, _) => ui.InvokeAsync(() => { WatchStore(); Update(); }), null, Timeout.Infinite, executeOnlyOnce: false);
+        else _timer.Start();   // sem o aviso (chave que não existe): lê a cada segundo, como antes
         Update();
     }
+
+    // Um aviso por chamada (assíncrono, no evento): cada aviso arma o próximo antes de ler.
+    bool WatchStore() => _store != null &&
+        RegNotifyChangeKeyValue(_store.Handle, true, 0x1 | 0x4 /* NAME | LAST_SET */, _storeChanged.SafeWaitHandle, true) == 0;
+
+    [System.Runtime.InteropServices.DllImport("advapi32.dll")]
+    static extern int RegNotifyChangeKeyValue(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, bool subtree, uint filter, Microsoft.Win32.SafeHandles.SafeWaitHandle notify, bool async);
 
     static Ellipse Dot(Brush color) =>
         new() { Width = 7, Height = 7, Fill = color, Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
