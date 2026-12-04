@@ -175,7 +175,9 @@ sealed class AgentModule : IIslandModule
         if (at < markdown.Length) yield return (markdown[at..], null);
     }
 
-    static readonly Regex Link = new(@"\[([^\]]+)\]\((https?://[^)\s]+)\)", RegexOptions.Compiled);
+    // Sem retrocesso (tempo linear): a resposta vem do modelo, que uma página lida pode manipular; "[[[[…" sem "]"
+    // fazia a regex comum gastar tempo quadrático a cada pedaço recebido e travava a ilha.
+    static readonly Regex Link = new(@"\[([^\]]+)\]\((https?://[^)\s]+)\)", RegexOptions.NonBacktracking);
     static readonly Brush LinkColor = Freeze(new SolidColorBrush(Color.FromRgb(0x8C, 0xC4, 0xFF)));
 
     static void Render(TextBlock target, string markdown)
@@ -185,8 +187,14 @@ sealed class AgentModule : IIslandModule
         {
             if (url == null) { target.Inlines.Add(new Run(text)); continue; }
             var link = new Hyperlink(new Run(text)) { Foreground = LinkColor, ToolTip = url };
-            // O texto vem do modelo: a regex só aceita http/https, e abre no navegador padrão.
-            link.Click += (_, _) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            // O texto vem do modelo: a regex só aceita http/https, e abre no navegador padrão o endereço já interpretado
+            // (AbsoluteUri escapa aspas e espaços, que iriam crus para a linha de comando do navegador).
+            link.Click += (_, _) =>
+            {
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")) return;
+                try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
+                catch (Win32Exception) { /* nenhum navegador associado */ }
+            };
             target.Inlines.Add(link);
         }
     }
