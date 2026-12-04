@@ -17,6 +17,8 @@ sealed class ControlsModule : IIslandModule
     const string ToastsKey = @"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
     const string ToastsValue = "NOC_GLOBAL_SETTING_TOASTS_ENABLED";
     const string IlhaKey = @"Software\Ilha";
+    // Caminho inteiro: pelo nome, o Windows procuraria antes na pasta da ilha (que o usuário pode escrever).
+    static readonly string Shutdown = System.IO.Path.Combine(Environment.SystemDirectory, "shutdown.exe");
 
     readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     readonly DispatcherTimer _dndEnd = new();
@@ -55,8 +57,8 @@ sealed class ControlsModule : IIslandModule
                 Row(_clean),
                 Row(Confirmed(L.T("Bloquear"), () => LockWorkStation(), confirm: false),
                     Confirmed(L.T("Suspender"), () => SetSuspendState(false, false, false), confirm: true),
-                    Confirmed(L.T("Reiniciar"), () => Process.Start("shutdown.exe", "/r /t 0"), confirm: true),
-                    Confirmed(L.T("Desligar"), () => Process.Start("shutdown.exe", "/s /t 0"), confirm: true)),
+                    Confirmed(L.T("Reiniciar"), () => Process.Start(Shutdown, "/r /t 0"), confirm: true),
+                    Confirmed(L.T("Desligar"), () => Process.Start(Shutdown, "/s /t 0"), confirm: true)),
             },
         };
         _dndEnd.Tick += (_, _) => EndDnd();

@@ -98,14 +98,24 @@ static class Uninstaller
         using (var run = Registry.CurrentUser.OpenSubKey(RunKey, writable: true)) run?.DeleteValue("Ilha", throwOnMissingValue: false);
         if (cleanedHooks != null)
         {
-            File.Copy(ClaudeSettings, ClaudeSettings + ".bak-ilha", overwrite: true);
-            File.WriteAllText(ClaudeSettings, cleanedHooks);
+            // Lê de novo depois da confirmação: o que o Claude Code gravou com a pergunta aberta não se perde. Grava num
+            // temporário e troca, para uma queda no meio não deixar o settings.json pela metade.
+            try
+            {
+                if (WithoutIslandHooks(File.ReadAllText(ClaudeSettings)) is { } now)
+                {
+                    File.Copy(ClaudeSettings, ClaudeSettings + ".bak-ilha", overwrite: true);
+                    File.WriteAllText(ClaudeSettings + ".tmp-ilha", now);
+                    File.Move(ClaudeSettings + ".tmp-ilha", ClaudeSettings, overwrite: true);
+                }
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { /* fica como está: os hooks só não saem */ }
         }
         Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
         if (File.Exists(shortcut)) File.Delete(shortcut);
         // O exe em uso não se apaga: um cmd espera este processo sair e apaga a pasta. Só a pasta da cópia instalada.
         if (Installed)
-            Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{InstallDir}\"") { CreateNoWindow = true, UseShellExecute = false });
+            Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{InstallDir}\"") { CreateNoWindow = true, UseShellExecute = false });
         MessageBox.Show(L.T("A Ilha foi desinstalada. Suas notas e configurações ficaram em %LOCALAPPDATA%\\Ilha."), "Ilha");
     }
 }
