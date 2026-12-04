@@ -430,10 +430,11 @@ public partial class IslandWindow : Window
         // Ctrl+Alt+O abre e trava a ilha (ou fecha, se já travada), como no Atoll; ocupado por outro app, fica sem.
         HwndSource.FromHwnd(hwnd).AddHook(WndProc);
         HotkeyRegistered = Native.RegisterCtrlAltHotKey(hwnd, HotKeyOpen, 'O');
-        // Fora das capturas sempre: os prints das ações rápidas não pegam a ilha, com vidro ou sem.
-        // Vidro: só com "Efeitos de transparência" ligado no Windows e com a janela fora das capturas.
-        bool excluded = Native.ExcludeFromCapture(hwnd);
-        if (TransparencyEnabled() && excluded)
+        // Fora das capturas, menos com a gravação da área de trabalho da NVIDIA ligada; decide antes do primeiro quadro.
+        ApplyCaptureMode();
+        Nvidia.Watch(ApplyCaptureMode);
+        // Vidro: só com "Efeitos de transparência" ligado no Windows; com a janela dentro das capturas ele fica parado.
+        if (TransparencyEnabled())
         {
             Island.Background = _tint;
             _backdrop = new ScreenBackdrop(hwnd, () => Dispatcher.InvokeAsync(KickGlass));
@@ -1058,8 +1059,8 @@ public partial class IslandWindow : Window
     void RefreshGlass()
     {
         var backdrop = _backdrop!;
-        // Escondida em tela cheia, foto, gráficos leves ou fundo sólido: a thread da cópia dorme e a publicação para.
-        if (!IsVisible || _photo != null || _lightGraphics || _solidBackground)
+        // Escondida em tela cheia, dentro das capturas, foto, gráficos leves ou fundo sólido: a thread da cópia dorme e a publicação para.
+        if (!IsVisible || !_excluded || _photo != null || _lightGraphics || _solidBackground)
         {
             backdrop.Active = false;
             StopGlass();
@@ -1169,12 +1170,31 @@ public partial class IslandWindow : Window
         Windows.System.Power.PowerManager.EnergySaverStatusChanged += (_, _) => Dispatcher.BeginInvoke(Update);
     }
 
+    // Fora das capturas, os prints das ações rápidas não pegam a ilha e o vidro não copia a si mesmo. Mas a NVIDIA
+    // recusa a tela inteira se houver uma janela fora delas (Nvidia.DesktopCapture): com a gravação da área de trabalho
+    // dela ligada, a ilha entra nas capturas e fica sem vidro. Segue a opção da NVIDIA ao vivo.
+    bool _excluded;
+
+    /// <summary>A ilha sai em prints e gravações (a NVIDIA grava a área de trabalho).</summary>
+    public bool InCaptures => !_excluded;
+
+    void ApplyCaptureMode()
+    {
+        bool exclude = !Nvidia.DesktopCapture;
+        if (exclude == _excluded) return;
+        if (!exclude && _backdrop != null) _backdrop.Active = false;   // para de copiar antes de a ilha entrar na tela copiada
+        if (Native.ExcludeFromCapture(_hwnd, exclude)) _excluded = exclude;
+        System.Diagnostics.Debug.Assert(Native.ExcludedFromCapture(_hwnd) == _excluded);
+        KickGlass();
+    }
+
     /// <summary>O Ctrl+Alt+O ficou com a ilha (outro programa pode ter pego antes).</summary>
     public bool HotkeyRegistered { get; private set; }
 
     /// <summary>Para o diagnóstico: "vidro" ou por que a ilha está sem ele.</summary>
     public string BackgroundState =>
         !TransparencyEnabled() ? "sólido (Efeitos de transparência desligados no Windows)" :
+        !_excluded ? "sólido (a NVIDIA grava a área de trabalho: a ilha aparece nas gravações)" :
         Diagnostics.SafeMode ? "sólido (modo leve: a última abertura caiu com erro)" :
         _lightGraphics ? "sólido (gráficos leves: sem aceleração de vídeo ou economia de energia)" :
         _solidBackground ? "sólido (escolhido na Aparência)" : "vidro";

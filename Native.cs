@@ -12,12 +12,19 @@ static class Native
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+    [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr hwnd, out uint affinity);
 
     /// <summary>
-    /// Fora de prints e do compartilhamento de tela (WDA_EXCLUDEFROMCAPTURE, Windows 10 2004+): sem isso o
-    /// vidro copiaria a própria ilha. false se o Windows não aceitou.
+    /// Fora (true) ou dentro (false) de prints, compartilhamento de tela e gravações (WDA_EXCLUDEFROMCAPTURE, Windows 10
+    /// 2004+): fora, o vidro não copia a própria ilha. false se o Windows não aceitou.
     /// </summary>
-    public static bool ExcludeFromCapture(IntPtr hwnd) => SetWindowDisplayAffinity(hwnd, 0x11);
+    public static bool ExcludeFromCapture(IntPtr hwnd, bool exclude) => SetWindowDisplayAffinity(hwnd, exclude ? 0x11u : 0);
+
+    public static bool ExcludedFromCapture(IntPtr hwnd) => GetWindowDisplayAffinity(hwnd, out uint affinity) && affinity == 0x11;
+
+    /// <summary>Avisa no evento quando a chave muda (assíncrono: um aviso por chamada, então cada aviso arma o próximo).</summary>
+    [DllImport("advapi32.dll")]
+    public static extern int RegNotifyChangeKeyValue(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, bool subtree, uint filter, Microsoft.Win32.SafeHandles.SafeWaitHandle notify, bool async);
 
     [StructLayout(LayoutKind.Sequential)] struct LastInputInfo { public uint Size, Time; }
     [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInputInfo info);

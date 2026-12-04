@@ -59,10 +59,7 @@ sealed class MicCameraModule : IIslandModule
 
     // Um aviso por chamada (assíncrono, no evento): cada aviso arma o próximo antes de ler.
     bool WatchStore() => _store != null &&
-        RegNotifyChangeKeyValue(_store.Handle, true, 0x1 | 0x4 /* NAME | LAST_SET */, _storeChanged.SafeWaitHandle, true) == 0;
-
-    [System.Runtime.InteropServices.DllImport("advapi32.dll")]
-    static extern int RegNotifyChangeKeyValue(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, bool subtree, uint filter, Microsoft.Win32.SafeHandles.SafeWaitHandle notify, bool async);
+        Native.RegNotifyChangeKeyValue(_store.Handle, true, 0x1 | 0x4 /* NAME | LAST_SET */, _storeChanged.SafeWaitHandle, true) == 0;
 
     static Ellipse Dot(Brush color) =>
         new() { Width = 7, Height = 7, Fill = color, Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };

@@ -335,6 +335,7 @@ sólido (Efeitos de transparência desligados no Windows)	solid (Transparency ef
 sólido (modo leve: a última abertura caiu com erro)	solid (lite mode: the last launch crashed)
 sólido (gráficos leves: sem aceleração de vídeo ou economia de energia)	solid (light graphics: no video acceleration, or energy saver)
 sólido (escolhido na Aparência)	solid (chosen in Appearance)
+sólido (a NVIDIA grava a área de trabalho: a ilha aparece nas gravações)	solid (NVIDIA records the desktop: the island shows in recordings)
 vidro	glass
 Você é o assistente da Ilha, uma ilha no topo da tela do Windows do usuário. Responda em português do Brasil, curto e direto: a resposta aparece num espaço pequeno, então evite tabelas e títulos. Pesquise na web quando a pergunta depender de informação atual.	You are the assistant of Ilha, an island at the top of the user's Windows screen. Answer in English, short and direct: the answer appears in a small space, so avoid tables and headings. Search the web when the question depends on current information.
 Mudar o idioma para {0} (reabre a ilha)	Switch the language to {0} (reopens the island)

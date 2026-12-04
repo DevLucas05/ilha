@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace Ilha;
@@ -42,6 +43,30 @@ static class Nvidia
         >= 0x70 and <= 0x87 => "F" + (k - 0x6F),
         _ => ((char)k).ToString(),
     }));
+
+    /// <summary>
+    /// A NVIDIA grava a área de trabalho (overlay e "Captura da área de trabalho" ligados). Ela copia a imagem pronta da
+    /// placa de vídeo e não sabe tirar uma janela só: com uma janela fora das capturas na tela, recusa a imagem inteira
+    /// (NVFBC_ERROR_PROTECTED_CONTENT no CaptureCore.log dela) e para a gravação.
+    /// </summary>
+    // ponytail: os três valores só foram vistos ligados (1); qual deles a opção desliga não foi isolado, então exige os três
+    public static bool DesktopCapture => new[] { "IsShadowPlayEnabledUser", "DwmEnabled", "DwmEnabledUser" }
+        .All(name => Binary(name) is { Length: >= 4 } b && BitConverter.ToInt32(b) != 0);
+
+    static RegistryKey? _watched;   // aberta enquanto a ilha roda (fechar a chave dispararia o aviso)
+    static readonly AutoResetEvent _changed = new(false);
+
+    /// <summary>Chama <paramref name="changed"/> na thread da interface a cada mudança nas opções da NVIDIA.</summary>
+    public static void Watch(Action changed)
+    {
+        var key = _watched = Registry.CurrentUser.OpenSubKey(Key);
+        if (key == null) return;   // sem NVIDIA App
+        var ui = Dispatcher.CurrentDispatcher;
+        // Rearma na thread da interface: o aviso é da thread que armou, e uma thread do pool pode terminar.
+        bool Arm() => Native.RegNotifyChangeKeyValue(key.Handle, false, 0x4 /* LAST_SET */, _changed.SafeWaitHandle, true) == 0;
+        if (Arm())
+            ThreadPool.RegisterWaitForSingleObject(_changed, (_, _) => ui.InvokeAsync(() => { Arm(); changed(); }), null, Timeout.Infinite, executeOnlyOnce: false);
+    }
 
     /// <summary>Aperta o atalho da NVIDIA; false se ele não existe ou o Windows recusou as teclas.</summary>
     public static bool Press(string name) => Hotkey(name) is { } keys && Native.SendChord(keys);
