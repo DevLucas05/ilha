@@ -55,11 +55,11 @@ sealed class ClaudePermissionModule : IIslandModule
         _detail.TextTrimming = TextTrimming.CharacterEllipsis;
         _detail.MaxHeight = 48;
         _detail.Margin = new Thickness(0, 4, 0, 8);
-        var allow = Ui.Button("Permitir", 12, () => Answer("allow"), text: true);
+        var allow = Ui.Button(L.T("Permitir"), 12, () => Answer("allow"), text: true);
         allow.Background = Ui.Accent;
         allow.Foreground = Brushes.Black;
-        var deny = Ui.Button("Negar", 12, () => Answer("deny"), text: true);
-        var terminal = Ui.Button("No terminal", 12, () => Answer("ask"), text: true);
+        var deny = Ui.Button(L.T("Negar"), 12, () => Answer("deny"), text: true);
+        var terminal = Ui.Button(L.T("No terminal"), 12, () => Answer("ask"), text: true);
         deny.Margin = terminal.Margin = new Thickness(6, 0, 0, 0);
         _more.Margin = new Thickness(10, 0, 0, 0);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { allow, deny, terminal, _more } };
@@ -173,10 +173,10 @@ sealed class ClaudePermissionModule : IIslandModule
         if (_queue.Count > 0)
         {
             var r = _queue[0];
-            _compactText.Text = $"Claude quer usar {r.Tool}";
-            _title.Text = $"Claude · {(r.Project.Length > 0 ? r.Project : "sessão")} quer usar {r.Tool}";
+            _compactText.Text = L.F("Claude quer usar {0}", r.Tool);
+            _title.Text = L.F("Claude · {0} quer usar {1}", r.Project.Length > 0 ? r.Project : L.T("sessão"), r.Tool);
             _detail.Text = r.Detail;
-            _more.Text = _queue.Count > 1 ? $"+{_queue.Count - 1} na fila" : "";
+            _more.Text = _queue.Count > 1 ? L.F("+{0} na fila", _queue.Count - 1) : "";
         }
         _view.Visibility = _queue.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Changed?.Invoke();

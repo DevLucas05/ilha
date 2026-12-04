@@ -39,13 +39,13 @@ sealed class ControlsModule : IIslandModule
     {
         _wifi = Toggle("Wi-Fi", () => Flip(_wifiRadio));
         _bluetooth = Toggle("Bluetooth", () => Flip(_bluetoothRadio));
-        _clean = Toggle("Área de trabalho limpa", ToggleCleanDesktop);
+        _clean = Toggle(L.T("Área de trabalho limpa"), ToggleCleanDesktop);
         _dndChoices = Row(
             Toggle("30 min", () => StartDnd(TimeSpan.FromMinutes(30))),
             Toggle("1 h", () => StartDnd(TimeSpan.FromHours(1))),
             Toggle("2 h", () => StartDnd(TimeSpan.FromHours(2))));
-        _dndOff = Toggle("Desligar", EndDnd);
-        _dndLabel.Text = "Não perturbe";
+        _dndOff = Toggle(L.T("Desligar"), EndDnd);
+        _dndLabel.Text = L.T("Não perturbe");
         _dndLabel.Margin = new Thickness(2, 0, 10, 0);
         ExpandedView = new StackPanel
         {
@@ -54,10 +54,10 @@ sealed class ControlsModule : IIslandModule
                 Row(_wifi, _bluetooth),
                 Row(_dndLabel, _dndChoices, _dndOff),
                 Row(_clean),
-                Row(Confirmed("Bloquear", () => LockWorkStation(), confirm: false),
-                    Confirmed("Suspender", () => SetSuspendState(false, false, false), confirm: true),
-                    Confirmed("Reiniciar", () => Process.Start("shutdown.exe", "/r /t 0"), confirm: true),
-                    Confirmed("Desligar", () => Process.Start("shutdown.exe", "/s /t 0"), confirm: true)),
+                Row(Confirmed(L.T("Bloquear"), () => LockWorkStation(), confirm: false),
+                    Confirmed(L.T("Suspender"), () => SetSuspendState(false, false, false), confirm: true),
+                    Confirmed(L.T("Reiniciar"), () => Process.Start("shutdown.exe", "/r /t 0"), confirm: true),
+                    Confirmed(L.T("Desligar"), () => Process.Start("shutdown.exe", "/s /t 0"), confirm: true)),
             },
         };
         _dndEnd.Tick += (_, _) => EndDnd();
@@ -93,7 +93,7 @@ sealed class ControlsModule : IIslandModule
         b = Toggle(text, () =>
         {
             if (!confirm || disarm.IsEnabled) { disarm.Stop(); b!.Content = text; action(); return; }
-            b!.Content = "Confirmar?";
+            b!.Content = L.T("Confirmar?");
             disarm.Start();
         });
         disarm.Tick += (_, _) => { disarm.Stop(); b.Content = text; };
@@ -152,7 +152,7 @@ sealed class ControlsModule : IIslandModule
         _dndEnd.Stop();
         _dndEnd.Interval = until - DateTime.Now;
         _dndEnd.Start();
-        _dndLabel.Text = $"Não perturbe até {until:HH:mm}";
+        _dndLabel.Text = L.F("Não perturbe até {0:HH:mm}", until);
         _dndChoices.Visibility = Visibility.Collapsed;
         _dndOff.Visibility = Visibility.Visible;
         Changed?.Invoke();
@@ -163,7 +163,7 @@ sealed class ControlsModule : IIslandModule
         _dndEnd.Stop();
         using (var toasts = Registry.CurrentUser.CreateSubKey(ToastsKey)) toasts.SetValue(ToastsValue, 1);
         using (var ilha = Registry.CurrentUser.CreateSubKey(IlhaKey)) ilha.DeleteValue("DndUntil", throwOnMissingValue: false);
-        _dndLabel.Text = "Não perturbe";
+        _dndLabel.Text = L.T("Não perturbe");
         _dndChoices.Visibility = Visibility.Visible;
         _dndOff.Visibility = Visibility.Collapsed;
         Changed?.Invoke();

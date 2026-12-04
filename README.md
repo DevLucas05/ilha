@@ -35,6 +35,14 @@ Start-Process "$env:LOCALAPPDATA\Programs\Ilha\Ilha.exe"
 
 Precisa do .NET 8 Desktop Runtime (vem junto com o SDK).
 
+## Idiomas
+
+Os textos da tela passam por `L.T("texto em português")` (`Language.cs`). Cada idioma é um arquivo
+`idiomas/<código>.txt`: uma linha por texto, o português, um Tab e a tradução (`\n` = quebra de linha).
+Texto sem tradução aparece em português. O idioma se escolhe na aba Aparência (o chip com o nome do outro
+idioma troca e reabre a ilha) ou em Configurações; vale ao reabrir a ilha.
+Para outro idioma: crie o arquivo e acrescente o código em `L.Available`.
+
 ## Status do Claude Code
 
 A ilha mostra cada sessão do Claude Code (trabalhando, precisa de você, terminou) a partir dos hooks

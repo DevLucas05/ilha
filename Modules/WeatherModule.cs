@@ -19,7 +19,6 @@ sealed class WeatherModule : IIslandModule
 {
     const string SettingsKey = @"Software\Ilha";
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
-    static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMinutes(15) };
     readonly TextBox _city = new();
@@ -67,7 +66,7 @@ sealed class WeatherModule : IIslandModule
         DockPanel.SetDock(_temp, Dock.Left);
         var now = new DockPanel { Children = { _temp, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _condition, _details } } } };
         ExpandedView = new StackPanel { Children = { new Grid { Children = { _place, _city } }, now, _advice, _hours } };
-        _place.Text = _where == null ? "Digite sua cidade e aperte Enter" : "";
+        _place.Text = _where == null ? L.T("Digite sua cidade e aperte Enter") : "";
         _refresh.Tick += (_, _) => _ = UpdateAsync();
         _refresh.Start();
         _ = UpdateAsync();
@@ -86,9 +85,9 @@ sealed class WeatherModule : IIslandModule
         if (city.Trim().Length < 2) return;
         try
         {
-            var url = $"https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name={Uri.EscapeDataString(city.Trim())}";
+            var url = $"https://geocoding-api.open-meteo.com/v1/search?count=1&language={L.Culture.TwoLetterISOLanguageName}&name={Uri.EscapeDataString(city.Trim())}";
             using var json = JsonDocument.Parse(await Http.GetStringAsync(url));
-            if (!json.RootElement.TryGetProperty("results", out var results) || results.GetArrayLength() == 0) { _place.Text = "Cidade não encontrada"; return; }
+            if (!json.RootElement.TryGetProperty("results", out var results) || results.GetArrayLength() == 0) { _place.Text = L.T("Cidade não encontrada"); return; }
             var first = results[0];
             string name = first.GetProperty("name").GetString() ?? city;
             if (first.TryGetProperty("admin1", out var state)) name += ", " + state.GetString();
@@ -101,7 +100,7 @@ sealed class WeatherModule : IIslandModule
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
         {
-            _place.Text = "Sem conexão com o serviço de clima";
+            _place.Text = L.T("Sem conexão com o serviço de clima");
         }
     }
 
@@ -118,7 +117,7 @@ sealed class WeatherModule : IIslandModule
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            _place.Text = "Sem conexão com o serviço de clima";
+            _place.Text = L.T("Sem conexão com o serviço de clima");
         }
     }
 
@@ -127,19 +126,20 @@ sealed class WeatherModule : IIslandModule
         var current = root.GetProperty("current");
         var daily = root.GetProperty("daily");
         var hourly = root.GetProperty("hourly");
-        _place.Text = $"Atualizado às {DateTime.Now:HH:mm}";
+        _place.Text = L.F("Atualizado às {0:HH:mm}", DateTime.Now);
         _temp.Text = $"{Math.Round(current.GetProperty("temperature_2m").GetDouble())}°";
-        _condition.Text = Condition(current.GetProperty("weather_code").GetInt32());
-        _details.Text = $"sensação {Math.Round(current.GetProperty("apparent_temperature").GetDouble())}° · " +
-            $"máx {Math.Round(daily.GetProperty("temperature_2m_max")[0].GetDouble())}° mín {Math.Round(daily.GetProperty("temperature_2m_min")[0].GetDouble())}° · " +
-            $"umidade {current.GetProperty("relative_humidity_2m").GetInt32()}% · vento {Math.Round(current.GetProperty("wind_speed_10m").GetDouble())} km/h\n" +
-            $"UV {Math.Round(daily.GetProperty("uv_index_max")[0].GetDouble())} · sol {Hour(daily.GetProperty("sunrise")[0])}–{Hour(daily.GetProperty("sunset")[0])}";
+        _condition.Text = L.T(Condition(current.GetProperty("weather_code").GetInt32()));   // traduz aqui: Condition fica em português para o teste
+        _details.Text = L.F("sensação {0}° · máx {1}° mín {2}° · umidade {3}% · vento {4} km/h",
+                Math.Round(current.GetProperty("apparent_temperature").GetDouble()),
+                Math.Round(daily.GetProperty("temperature_2m_max")[0].GetDouble()), Math.Round(daily.GetProperty("temperature_2m_min")[0].GetDouble()),
+                current.GetProperty("relative_humidity_2m").GetInt32(), Math.Round(current.GetProperty("wind_speed_10m").GetDouble())) + "\n" +
+            L.F("UV {0} · sol {1}–{2}", Math.Round(daily.GetProperty("uv_index_max")[0].GetDouble()), Hour(daily.GetProperty("sunrise")[0]), Hour(daily.GetProperty("sunset")[0]));
 
         var times = hourly.GetProperty("time").EnumerateArray().Select(t => DateTime.Parse(t.GetString()!, CultureInfo.InvariantCulture)).ToList();
         var temps = hourly.GetProperty("temperature_2m").EnumerateArray().Select(t => t.GetDouble()).ToList();
         var rain = hourly.GetProperty("precipitation_probability").EnumerateArray().Select(t => t.ValueKind == JsonValueKind.Number ? t.GetInt32() : 0).ToList();
         var now = DateTime.Parse(current.GetProperty("time").GetString()!, CultureInfo.InvariantCulture);
-        _advice.Text = Advice(times, rain, now) ?? "Sem chuva nas próximas 12 horas";
+        _advice.Text = Advice(times, rain, now, L.T("Chuva provável por volta das {0:HH:mm}")) ?? L.T("Sem chuva nas próximas 12 horas");
         Last = (_temp.Text, _condition.Text, _where?.Name ?? "");
         Updated?.Invoke();
         _hours.Children.Clear();
@@ -151,7 +151,7 @@ sealed class WeatherModule : IIslandModule
                 Width = 44,
                 Children =
                 {
-                    new TextBlock { Text = times[i].ToString("HH", PtBr) + "h", Foreground = Ui.Dim, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center },
+                    new TextBlock { Text = times[i].ToString(L.T("HH'h'"), L.Culture), Foreground = Ui.Dim, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center },
                     new TextBlock { Text = $"{Math.Round(temps[i])}°", Foreground = Ui.Text, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center },
                     new TextBlock { Text = rain[i] > 0 ? $"{rain[i]}%" : "", Foreground = Ui.Dim, FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center },
                 },
@@ -161,14 +161,15 @@ sealed class WeatherModule : IIslandModule
         Changed?.Invoke();
     }
 
-    static string Hour(JsonElement isoTime) => DateTime.Parse(isoTime.GetString()!, CultureInfo.InvariantCulture).ToString("HH:mm", PtBr);
+    static string Hour(JsonElement isoTime) => DateTime.Parse(isoTime.GetString()!, CultureInfo.InvariantCulture).ToString("HH:mm", L.Culture);
 
     // Primeira hora das próximas 12 com chance de chuva de 50% ou mais.
-    static string? Advice(IList<DateTime> times, IList<int> rainChance, DateTime now)
+    // O modelo chega traduzido; o padrão em português é o que o teste do construtor estático confere.
+    static string? Advice(IList<DateTime> times, IList<int> rainChance, DateTime now, string template = "Chuva provável por volta das {0:HH:mm}")
     {
         for (int i = 0; i < times.Count; i++)
             if (times[i] >= now && times[i] <= now.AddHours(12) && rainChance[i] >= 50)
-                return $"Chuva provável por volta das {times[i]:HH:mm}";
+                return string.Format(template, times[i]);
         return null;
     }
 

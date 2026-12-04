@@ -36,7 +36,7 @@ sealed class NotesModule : IIslandModule
         Ui.WithFont(_input);
         _input.FontSize = 13;
         _input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Add(); } };
-        _placeholder.Text = "Nova nota…";
+        _placeholder.Text = L.T("Nova nota…");
         _placeholder.Margin = new Thickness(11, 0, 0, 0);
         _placeholder.IsHitTestVisible = false;
         _input.TextChanged += (_, _) => _placeholder.Visibility = _input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -76,15 +76,15 @@ sealed class NotesModule : IIslandModule
         _list.Children.Clear();
         foreach (var note in _notes)
         {
-            var text = new TextBlock { Text = note, Foreground = Ui.Text, FontSize = 13, TextWrapping = TextWrapping.Wrap, Cursor = Cursors.Hand, ToolTip = "Clique para copiar" };
+            var text = new TextBlock { Text = note, Foreground = Ui.Text, FontSize = 13, TextWrapping = TextWrapping.Wrap, Cursor = Cursors.Hand, ToolTip = L.T("Clique para copiar") };
             text.MouseLeftButtonUp += (_, e) => { try { Clipboard.SetText(note); } catch (System.Runtime.InteropServices.COMException) { } e.Handled = true; };
             text.MouseLeftButtonDown += (_, e) => e.Handled = true;   // não vira arraste nem trava da ilha
             var remove = Ui.Button("", 10, () => { _notes.Remove(note); Save(); Rebuild(); });
-            remove.ToolTip = "Apagar";
+            remove.ToolTip = L.T("Apagar");
             DockPanel.SetDock(remove, Dock.Right);
             _list.Children.Add(new DockPanel { Margin = new Thickness(2, 0, 0, 6), Children = { remove, text } });
         }
-        if (_notes.Count == 0) _list.Children.Add(new TextBlock { Text = "Nenhuma nota ainda.", Foreground = Ui.Dim, FontSize = 12, Margin = new Thickness(2, 0, 0, 0) });
+        if (_notes.Count == 0) _list.Children.Add(new TextBlock { Text = L.T("Nenhuma nota ainda."), Foreground = Ui.Dim, FontSize = 12, Margin = new Thickness(2, 0, 0, 0) });
         Changed?.Invoke();
     }
 }

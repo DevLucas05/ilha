@@ -12,7 +12,7 @@ namespace Ilha;
 sealed class AppearanceModule : IIslandModule
 {
     static readonly (string Name, string Family)[] Fonts =
-        [("Padrão", "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
+        [(L.T("Padrão"), "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
     readonly Button _glass, _solid, _photo, _followWindows, _always, _notch, _floating, _aura, _seasons, _liquid;
     readonly List<(Button Button, string Family)> _fonts = [];
@@ -54,27 +54,27 @@ sealed class AppearanceModule : IIslandModule
                 Inlines = { new System.Windows.Documents.Run("A") { Foreground = Fixed(text) }, new System.Windows.Documents.Run("a") { Foreground = Fixed(accent) } },
             });
             var frame = new Border { Width = 32, Height = 24, CornerRadius = new CornerRadius(7), Background = Fixed(back), Child = sample };
-            var chip = new Button { Content = frame, Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Tema " + name };
+            var chip = new Button { Content = frame, Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 4), ToolTip = L.F("Tema {0}", L.T(name)) };
             chip.Click += (_, _) => { Settings.TextColor = text; Settings.AccentColor = accent; Settings.BackgroundColor = back; };
-            System.Windows.Automation.AutomationProperties.SetName(chip, "Tema " + name);
+            System.Windows.Automation.AutomationProperties.SetName(chip, L.F("Tema {0}", L.T(name)));
             themes.Children.Add(chip);
             _themes.Add((frame, text, accent, back));
         }
-        AddRow("Tema", themes);
+        AddRow(L.T("Tema"), themes);
 
-        AddRow("Texto", SettingsWindow.SwatchRow("Cor do texto", SettingsWindow.TextColors, () => Settings.TextColor, v => Settings.TextColor = v, 24, Ui.Text));
-        AddRow("Destaque", SettingsWindow.SwatchRow("Cor de destaque", SettingsWindow.AccentColors, () => Settings.AccentColor, v => Settings.AccentColor = v, 24, Ui.Text));
-        AddRow("Fundo", SettingsWindow.SwatchRow("Cor do fundo", SettingsWindow.BackgroundColors, () => Settings.BackgroundColor, v => Settings.BackgroundColor = v, 24, Ui.Text));
+        AddRow(L.T("Texto"), SettingsWindow.SwatchRow(L.T("Cor do texto"), SettingsWindow.TextColors, () => Settings.TextColor, v => Settings.TextColor = v, 24, Ui.Text));
+        AddRow(L.T("Destaque"), SettingsWindow.SwatchRow(L.T("Cor de destaque"), SettingsWindow.AccentColors, () => Settings.AccentColor, v => Settings.AccentColor = v, 24, Ui.Text));
+        AddRow(L.T("Fundo"), SettingsWindow.SwatchRow(L.T("Cor do fundo"), SettingsWindow.BackgroundColors, () => Settings.BackgroundColor, v => Settings.BackgroundColor = v, 24, Ui.Text));
 
-        _notch = Chip("Entalhe", () => Settings.Floating = false);
-        _floating = Chip("Flutuante", () => Settings.Floating = true);
-        AddRow("Forma", new WrapPanel { Children = { _notch, _floating } });
+        _notch = Chip(L.T("Entalhe"), () => Settings.Floating = false);
+        _floating = Chip(L.T("Flutuante"), () => Settings.Floating = true);
+        AddRow(L.T("Forma"), new WrapPanel { Children = { _notch, _floating } });
 
         // Vidro e Sólido tiram a foto; Foto… escolhe um arquivo (a película da cor de fundo vai por cima).
-        _glass = Chip("Vidro", () => { Settings.BackgroundImage = ""; Settings.SolidBackground = false; });
-        _solid = Chip("Sólido", () => { Settings.BackgroundImage = ""; Settings.SolidBackground = true; });
-        _photo = Chip("Foto…", PickPhoto);
-        AddRow("Estilo", new WrapPanel { Children = { _glass, _solid, _photo } });
+        _glass = Chip(L.T("Vidro"), () => { Settings.BackgroundImage = ""; Settings.SolidBackground = false; });
+        _solid = Chip(L.T("Sólido"), () => { Settings.BackgroundImage = ""; Settings.SolidBackground = true; });
+        _photo = Chip(L.T("Foto…"), PickPhoto);
+        AddRow(L.T("Estilo"), new WrapPanel { Children = { _glass, _solid, _photo } });
 
         var fonts = new WrapPanel();
         foreach (var (name, family) in Fonts)
@@ -84,34 +84,39 @@ sealed class AppearanceModule : IIslandModule
             fonts.Children.Add(chip);
             _fonts.Add((chip, family));
         }
-        AddRow("Fonte", fonts);
+        AddRow(L.T("Fonte"), fonts);
 
         // As animações do Windows desligadas ("melhor desempenho") paravam a ilha inteira; aqui dá para mantê-la animada.
-        _followWindows = Chip("Seguir o Windows", () => Settings.AlwaysAnimate = false);
-        _always = Chip("Sempre", () => Settings.AlwaysAnimate = true);
-        AddRow("Animações", new WrapPanel { Children = { _followWindows, _always } });
+        _followWindows = Chip(L.T("Seguir o Windows"), () => Settings.AlwaysAnimate = false);
+        _always = Chip(L.T("Sempre"), () => Settings.AlwaysAnimate = true);
+        AddRow(L.T("Animações"), new WrapPanel { Children = { _followWindows, _always } });
 
         // Liga e desliga cada um com um clique (aceso = ligado).
         _aura = Chip("Aura", () => Settings.Aura = !Settings.Aura);
-        _aura.ToolTip = "A borda da ilha acende com o som que está tocando";
-        _seasons = Chip("Estações", () => Settings.Seasons = !Settings.Seasons);
-        _seasons.ToolTip = "Partículas da estação do ano dentro da ilha compacta";
-        _liquid = Chip("Física líquida", () => Settings.Liquid = !Settings.Liquid);
-        _liquid.ToolTip = "A ilha estica ao ser arrastada e balança ao parar";
-        AddRow("Efeitos", new WrapPanel { Children = { _aura, _seasons, _liquid } });
+        _aura.ToolTip = L.T("A borda da ilha acende com o som que está tocando");
+        _seasons = Chip(L.T("Estações"), () => Settings.Seasons = !Settings.Seasons);
+        _seasons.ToolTip = L.T("Partículas da estação do ano dentro da ilha compacta");
+        _liquid = Chip(L.T("Física líquida"), () => Settings.Liquid = !Settings.Liquid);
+        _liquid.ToolTip = L.T("A ilha estica ao ser arrastada e balança ao parar");
+        AddRow(L.T("Efeitos"), new WrapPanel { Children = { _aura, _seasons, _liquid } });
 
         var pets = new WrapPanel();
-        foreach (var (name, value) in new[] { ("Nenhum", ""), ("Bolinha", "Bolinha"), ("Gato", "Gato") })
+        foreach (var (name, value) in new[] { (L.T("Nenhum"), ""), (L.T("Bolinha"), "Bolinha"), (L.T("Gato"), "Gato") })
         {
             var chip = Chip(name, () => Settings.Pet = value);
             pets.Children.Add(chip);
             _pets.Add((chip, value));
         }
-        AddRow("Personagem", pets);
+        AddRow(L.T("Personagem"), pets);
 
-        var more = Chip("Mais opções…", SettingsWindow.ShowOrFocus);
-        var reset = Chip("Restaurar padrão", Settings.ResetAppearance);
-        AddRow("", new WrapPanel { Children = { more, reset } });
+        var more = Chip(L.T("Mais opções…"), SettingsWindow.ShowOrFocus);
+        var reset = Chip(L.T("Restaurar"), Settings.ResetAppearance);   // curto: o chip do idioma cabe na mesma linha
+        reset.ToolTip = L.T("Restaurar a aparência padrão");
+        // Idioma: o chip mostra o outro idioma; clicar troca e reabre a ilha (os textos são lidos ao abrir).
+        var next = L.Available[(Array.FindIndex(L.Available, l => l.Code == Settings.Language) + 1) % L.Available.Length];
+        var language = Chip(next.Name, () => { Settings.Language = next.Code; App.Restart(); });
+        language.ToolTip = L.F("Mudar o idioma para {0} (reabre a ilha)", next.Name);
+        AddRow("", new WrapPanel { Children = { more, reset, language } });
 
         ExpandedView = grid;
         grid.Loaded += (_, _) => { Mark(); Settings.Changed += Mark; };
@@ -122,8 +127,8 @@ sealed class AppearanceModule : IIslandModule
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Foto de fundo da ilha",
-            Filter = "Imagens|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.webp",
+            Title = L.T("Foto de fundo da ilha"),
+            Filter = L.T("Imagens") + "|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.webp",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
         };
         if (dialog.ShowDialog() == true) Settings.BackgroundImage = dialog.FileName;

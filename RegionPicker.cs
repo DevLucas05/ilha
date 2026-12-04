@@ -72,7 +72,7 @@ sealed class RegionPicker : Window
             Child = new TextBlock
             {
                 Foreground = Brushes.White, FontSize = 13,
-                Text = colorMode ? "Clique na cor que quer copiar · Esc cancela" : "Arraste para escolher a área · Esc cancela",
+                Text = L.T(colorMode ? "Clique na cor que quer copiar · Esc cancela" : "Arraste para escolher a área · Esc cancela"),
             },
         };
         _canvas.Children.Add(_box);

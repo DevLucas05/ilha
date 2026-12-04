@@ -21,4 +21,9 @@
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- textos de cada idioma (Language.cs), copiados para a pasta da ilha -->
+    <Content Include="idiomas\*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

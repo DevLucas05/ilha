@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -197,7 +196,7 @@ sealed class WidgetWindow : Window
     ContextMenu Menu()
     {
         var menu = new ContextMenu();
-        foreach (var (size, label) in new[] { ("P", "Pequeno"), ("M", "Médio"), ("G", "Grande") })
+        foreach (var (size, label) in new[] { ("P", L.T("Pequeno")), ("M", L.T("Médio")), ("G", L.T("Grande")) })
         {
             var item = new MenuItem { Header = label, IsCheckable = true };
             item.Click += (_, _) => { _size = size; ApplySize(); Save(); };
@@ -205,13 +204,13 @@ sealed class WidgetWindow : Window
         }
         menu.Opened += (_, _) => { foreach (MenuItem item in menu.Items.OfType<MenuItem>().Take(3)) item.IsChecked = (string)item.Header == SizeLabel(); };
         menu.Items.Add(new Separator());
-        var remove = new MenuItem { Header = "Fechar este widget" };
+        var remove = new MenuItem { Header = L.T("Fechar este widget") };
         remove.Click += (_, _) => Remove();
         menu.Items.Add(remove);
         return menu;
     }
 
-    string SizeLabel() => _size switch { "P" => "Pequeno", "G" => "Grande", _ => "Médio" };
+    string SizeLabel() => L.T(_size switch { "P" => "Pequeno", "G" => "Grande", _ => "Médio" });
 
     // Clicar traria o widget para a frente: o Windows pergunta antes de mudar a ordem, e a resposta é "atrás de tudo".
     IntPtr StayBehind(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -232,7 +231,6 @@ sealed class WidgetWindow : Window
 /// <summary>Relógio grande com a data por extenso.</summary>
 sealed class ClockWidget : StackPanel
 {
-    static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
     readonly TextBlock _time = new() { FontSize = 46, FontWeight = FontWeights.Light, HorizontalAlignment = HorizontalAlignment.Center };
     readonly TextBlock _date = new() { FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center };
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -253,8 +251,8 @@ sealed class ClockWidget : StackPanel
     void Update()
     {
         var now = DateTime.Now;
-        _time.Text = now.ToString("HH:mm", PtBr);
-        _date.Text = now.ToString("dddd, d 'de' MMMM", PtBr);
+        _time.Text = now.ToString("HH:mm", L.Culture);
+        _date.Text = now.ToString(L.T("dddd, d 'de' MMMM"), L.Culture);
     }
 }
 

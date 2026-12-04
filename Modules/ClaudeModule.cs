@@ -170,9 +170,9 @@ sealed class ClaudeModule : IIslandModule
 
     static string Describe(string state) => state switch
     {
-        "waiting" => "precisa de você",
-        "working" => "trabalhando",
-        _ => "terminou",
+        "waiting" => L.T("precisa de você"),
+        "working" => L.T("trabalhando"),
+        _ => L.T("terminou"),
     };
 
     static Brush ColorOf(string state) => state switch { "waiting" => Waiting, "working" => Working, _ => Done };
@@ -194,7 +194,7 @@ sealed class ClaudeModule : IIslandModule
                 if (lines.Length == 0) continue;
                 string cwd = lines.Length > 1 ? lines[1] : "";
                 string project = System.IO.Path.GetFileName(cwd.TrimEnd('\\', '/'));
-                list.Add(new Session(lines[0], project.Length > 0 ? project : "sessão", at, codex ? "Codex" : "Claude"));
+                list.Add(new Session(lines[0], project.Length > 0 ? project : L.T("sessão"), at, codex ? "Codex" : "Claude"));
             }
             catch (IOException) { /* o hook está escrevendo agora: lê no próximo segundo */ }
         }

@@ -78,8 +78,8 @@ sealed class MicCameraModule : IIslandModule
         _compactMic.Visibility = mic.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _compactCamera.Visibility = camera.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _compactApps.Text = string.Join(", ", mic.Concat(camera).Distinct());
-        _micApps.Text = "Microfone: " + string.Join(", ", mic);
-        _cameraApps.Text = "Câmera: " + string.Join(", ", camera);
+        _micApps.Text = L.F("Microfone: {0}", string.Join(", ", mic));
+        _cameraApps.Text = L.F("Câmera: {0}", string.Join(", ", camera));
         _micRow.Visibility = _compactMic.Visibility;
         _cameraRow.Visibility = _compactCamera.Visibility;
         ExpandedView.Visibility = mic.Count + camera.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

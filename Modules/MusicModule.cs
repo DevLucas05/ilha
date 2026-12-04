@@ -98,8 +98,8 @@ sealed class MusicModule : IIslandModule
         _heart = Ui.Button("", 12, ToggleFavorite);
         _heart.Content = _heartIcon;
         _heart.Visibility = Visibility.Hidden;
-        _heart.ToolTip = "Favoritar";
-        System.Windows.Automation.AutomationProperties.SetName(_heart, "Favoritar");
+        _heart.ToolTip = L.T("Favoritar");
+        System.Windows.Automation.AutomationProperties.SetName(_heart, L.T("Favoritar"));
         DockPanel.SetDock(_heart, Dock.Right);
         var head = new DockPanel { Children = { _bigCover, _heart, new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist } } } };
         // Arrastar a barra muda a posição da música (se o player deixar).
@@ -192,7 +192,7 @@ sealed class MusicModule : IIslandModule
         _players.Children.Clear();
         _players.Visibility = ids.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         if (ids.Count < 2) return;
-        _players.Children.Add(PlayerChip("Automático", null));
+        _players.Children.Add(PlayerChip(L.T("Automático"), null));
         foreach (var id in ids) _players.Children.Add(PlayerChip(AppName(id), id));
     }
 
@@ -499,7 +499,7 @@ sealed class MusicModule : IIslandModule
         catch (Exception) { /* o player fechou no meio da leitura */ }
         var cover = await LoadCoverAsync(thumbnail);
         if (!ReferenceEquals(s, _session)) return;   // trocou de sessão durante a leitura
-        _title.Text = title.Length > 0 ? title : "Nada tocando";
+        _title.Text = title.Length > 0 ? title : L.T("Nada tocando");
         _ = LoadLyricsAsync(title, artist, _end - _start);
         _artist.Text = artist;
         _track = title.Length == 0 ? "" : artist.Length > 0 ? $"{artist} — {title}" : title;

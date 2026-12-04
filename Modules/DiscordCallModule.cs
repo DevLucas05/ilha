@@ -38,8 +38,8 @@ sealed class DiscordCallModule : IIslandModule
         _time.Margin = new Thickness(7, 0, 4, 0);
         _mic = Ui.Button(MicGlyph, 12, ToggleMute);
         _mic.Padding = new Thickness(6, 2, 6, 2);
-        _mic.ToolTip = "Muta o microfone do Discord no Windows";
-        System.Windows.Automation.AutomationProperties.SetName(_mic, "Microfone do Discord");
+        _mic.ToolTip = L.T("Muta o microfone do Discord no Windows");
+        System.Windows.Automation.AutomationProperties.SetName(_mic, L.T("Microfone do Discord"));
         var body = new Border
         {
             Height = 32, CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 0, 6, 0),
@@ -49,7 +49,7 @@ sealed class DiscordCallModule : IIslandModule
         _pill = new Window
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true,
-            ShowInTaskbar = false, ShowActivated = false, SizeToContent = SizeToContent.WidthAndHeight, Content = body, Title = "Ilha — chamada do Discord",
+            ShowInTaskbar = false, ShowActivated = false, SizeToContent = SizeToContent.WidthAndHeight, Content = body, Title = L.T("Ilha — chamada do Discord"),
         };
         Ui.WithFont(_pill);
         _pill.SourceInitialized += (_, _) =>

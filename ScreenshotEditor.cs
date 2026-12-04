@@ -16,7 +16,7 @@ namespace Ilha;
 sealed class ScreenshotEditor : Window
 {
     static readonly (string Name, Color Color)[] Inks =
-        [("Vermelho", Color.FromRgb(0xFF, 0x3B, 0x30)), ("Amarelo", Color.FromRgb(0xFF, 0xD6, 0x0A)), ("Azul", Color.FromRgb(0x0A, 0x84, 0xFF)), ("Preto", Colors.Black), ("Branco", Colors.White)];
+        [(L.T("Vermelho"), Color.FromRgb(0xFF, 0x3B, 0x30)), (L.T("Amarelo"), Color.FromRgb(0xFF, 0xD6, 0x0A)), (L.T("Azul"), Color.FromRgb(0x0A, 0x84, 0xFF)), (L.T("Preto"), Colors.Black), (L.T("Branco"), Colors.White)];
 
     readonly BitmapSource _image;
     readonly string _path;
@@ -29,7 +29,7 @@ sealed class ScreenshotEditor : Window
     {
         _image = image;
         _path = path;
-        Title = "Ilha — editar print";
+        Title = L.T("Ilha — editar print");
         Background = new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1E));
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         // Do tamanho do print, até 80% da tela.
@@ -40,26 +40,26 @@ sealed class ScreenshotEditor : Window
 
         // A tinta fica nas coordenadas do print (o Viewbox só mostra menor), então salvar não precisa reescalar traço.
         _ink = new InkCanvas { Width = image.Width, Height = image.Height, Background = new ImageBrush(image), Cursor = Cursors.Pen };
-        System.Windows.Automation.AutomationProperties.SetName(_ink, "Área de desenho");
+        System.Windows.Automation.AutomationProperties.SetName(_ink, L.T("Área de desenho"));
         Pen(highlighter: false);
 
         var tools = new WrapPanel { Margin = new Thickness(10, 8, 10, 4) };
-        tools.Children.Add(Tool("Caneta", () => Pen(highlighter: false)));
-        tools.Children.Add(Tool("Marca-texto", () => Pen(highlighter: true)));
+        tools.Children.Add(Tool(L.T("Caneta"), () => Pen(highlighter: false)));
+        tools.Children.Add(Tool(L.T("Marca-texto"), () => Pen(highlighter: true)));
         foreach (var (name, color) in Inks)
         {
             var swatch = Tool("", () => { _color = color; Pen(_highlighter); });
             swatch.Background = new SolidColorBrush(color);
             swatch.Width = swatch.Height = 22;
             swatch.ToolTip = name;
-            System.Windows.Automation.AutomationProperties.SetName(swatch, "Cor " + name);
+            System.Windows.Automation.AutomationProperties.SetName(swatch, L.F("Cor {0}", name));
             tools.Children.Add(swatch);
         }
-        tools.Children.Add(Tool("Borracha", () => _ink.EditingMode = InkCanvasEditingMode.EraseByStroke));
-        tools.Children.Add(Tool("Desfazer", () => { if (_ink.Strokes.Count > 0) _ink.Strokes.RemoveAt(_ink.Strokes.Count - 1); }));
-        tools.Children.Add(Tool("Texto", ReadText));
-        tools.Children.Add(Tool("Copiar", Copy));
-        tools.Children.Add(Tool("Salvar", Save));
+        tools.Children.Add(Tool(L.T("Borracha"), () => _ink.EditingMode = InkCanvasEditingMode.EraseByStroke));
+        tools.Children.Add(Tool(L.T("Desfazer"), () => { if (_ink.Strokes.Count > 0) _ink.Strokes.RemoveAt(_ink.Strokes.Count - 1); }));
+        tools.Children.Add(Tool(L.T("Texto"), ReadText));
+        tools.Children.Add(Tool(L.T("Copiar"), Copy));
+        tools.Children.Add(Tool(L.T("Salvar"), Save));
         tools.Children.Add(_status);
 
         var canvas = new Viewbox { Child = _ink, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(10, 0, 10, 10) };
@@ -111,8 +111,8 @@ sealed class ScreenshotEditor : Window
 
     void Copy()
     {
-        try { Clipboard.SetImage(Flatten()); _status.Text = "Copiado"; }
-        catch (System.Runtime.InteropServices.ExternalException) { _status.Text = "A área de transferência está ocupada"; }
+        try { Clipboard.SetImage(Flatten()); _status.Text = L.T("Copiado"); }
+        catch (System.Runtime.InteropServices.ExternalException) { _status.Text = L.T("A área de transferência está ocupada"); }
     }
 
     void Save()
@@ -122,17 +122,17 @@ sealed class ScreenshotEditor : Window
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(Flatten()));
             using (var file = File.Create(_path)) encoder.Save(file);
-            _status.Text = "Salvo em " + System.IO.Path.GetFileName(_path);
+            _status.Text = L.F("Salvo em {0}", System.IO.Path.GetFileName(_path));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _status.Text = "Não deu para salvar: " + ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _status.Text = L.F("Não deu para salvar: {0}", ex.Message); }
     }
 
     async void ReadText()
     {
-        _status.Text = "Lendo…";
+        _status.Text = L.T("Lendo…");
         var text = await Capture.RecognizeTextAsync(_image);
-        if (string.IsNullOrWhiteSpace(text)) { _status.Text = text == null ? "O Windows não tem idioma com OCR" : "Nenhum texto no print"; return; }
-        try { Clipboard.SetText(text); _status.Text = "Texto copiado"; }
-        catch (System.Runtime.InteropServices.ExternalException) { _status.Text = "A área de transferência está ocupada"; }
+        if (string.IsNullOrWhiteSpace(text)) { _status.Text = L.T(text == null ? "O Windows não tem idioma com OCR" : "Nenhum texto no print"); return; }
+        try { Clipboard.SetText(text); _status.Text = L.T("Texto copiado"); }
+        catch (System.Runtime.InteropServices.ExternalException) { _status.Text = L.T("A área de transferência está ocupada"); }
     }
 }

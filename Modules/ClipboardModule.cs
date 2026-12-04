@@ -31,7 +31,7 @@ sealed class ClipboardModule : IIslandModule
     {
         public string Preview => Text != null
             ? Regex.Replace(Text.Trim(), @"\s+", " ")
-            : Files!.Count == 1 ? Path.GetFileName(Files[0]!) : $"{Files.Count} arquivos";
+            : Files!.Count == 1 ? Path.GetFileName(Files[0]!) : L.F("{0} arquivos", Files.Count);
         public bool SameAs(Item other) => Text == other.Text && (Files == null) == (other.Files == null) &&
             (Files == null || Files.Cast<string>().SequenceEqual(other.Files!.Cast<string>()));
     }
@@ -49,20 +49,20 @@ sealed class ClipboardModule : IIslandModule
     public ClipboardModule()
     {
         var title = Ui.Label(12, Ui.Dim);
-        title.Text = "Área de transferência";
-        var clear = Ui.Button("Limpar", 11, () => { _items.Clear(); Rebuild(); }, text: true);
+        title.Text = L.T("Área de transferência");
+        var clear = Ui.Button(L.T("Limpar"), 11, () => { _items.Clear(); Rebuild(); }, text: true);
         clear.HorizontalAlignment = HorizontalAlignment.Right;
         _scroll = new ScrollViewer { MaxHeight = 170, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _list, Margin = new Thickness(0, 4, 0, 10) };
 
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (label, kind) in new[] { ("MAIÚSCULAS", "upper"), ("minúsculas", "lower"), ("Título", "title"), ("Limpar espaços", "clean") })
+        foreach (var (label, kind) in new[] { (L.T("MAIÚSCULAS"), "upper"), (L.T("minúsculas"), "lower"), (L.T("Título"), "title"), (L.T("Limpar espaços"), "clean") })
         {
             var b = Ui.Button(label, 11, () => TransformLatest(kind), text: true);
             b.Margin = new Thickness(0, 0, 6, 0);
             tools.Children.Add(b);
         }
         var toolsTitle = Ui.Label(12, Ui.Dim);
-        toolsTitle.Text = "No último texto copiado";
+        toolsTitle.Text = L.T("No último texto copiado");
         toolsTitle.Margin = new Thickness(0, 0, 0, 4);
         ExpandedView = new StackPanel { Children = { new Grid { Children = { title, clear } }, _scroll, toolsTitle, tools } };
 
@@ -118,7 +118,7 @@ sealed class ClipboardModule : IIslandModule
             if (b.Content is string s && s.Length > 60) b.Content = s[..60] + "…";
             _list.Children.Add(b);
         }
-        if (_items.Count == 0) _list.Children.Add(new TextBlock { Text = "Nada copiado ainda.", Foreground = Ui.Dim, FontSize = 12, Margin = new Thickness(2, 0, 0, 0) });
+        if (_items.Count == 0) _list.Children.Add(new TextBlock { Text = L.T("Nada copiado ainda."), Foreground = Ui.Dim, FontSize = 12, Margin = new Thickness(2, 0, 0, 0) });
         Changed?.Invoke();
     }
 

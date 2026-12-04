@@ -7,6 +7,13 @@ namespace Ilha;
 public partial class App : Application
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    /// <summary>Fecha e abre a ilha de novo (trocar o idioma); a nova espera esta soltar a trava de instância única.</summary>
+    public static void Restart()
+    {
+        System.Diagnostics.Process.Start(Environment.ProcessPath!, "--restart");
+        Current.Shutdown();
+    }
     Forms.NotifyIcon? _tray;
     Mutex? _single;   // campo: se for coletado pelo GC, outra instância passa a poder abrir
 
@@ -64,7 +71,14 @@ public partial class App : Application
         DispatcherUnhandledException += (_, ex) => Diagnostics.LogCrash(ex.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => { if (ex.ExceptionObject is Exception crash) Diagnostics.LogCrash(crash); };
         // Uma ilha só: o atalho clicado com a ilha já aberta (pelo início do Windows) não abre outra.
-        _single = new Mutex(true, @"Local\Ilha", out bool first);
+        // --restart (trocar o idioma): espera até 10 s a instância anterior fechar e soltar a trava.
+        bool first = false;
+        for (int i = 0, tries = e.Args is ["--restart"] ? 50 : 1; i < tries && !first; i++)
+        {
+            _single?.Dispose();   // o identificador aberto manteria a trava viva para sempre
+            _single = new Mutex(true, @"Local\Ilha", out first);
+            if (!first && i + 1 < tries) Thread.Sleep(200);
+        }
         if (!first) { Shutdown(); return; }
         Uninstaller.Register();   // a cópia instalada aparece em "Aplicativos instalados", com o desinstalar
         var island = new IslandWindow(Modules());
@@ -80,7 +94,7 @@ public partial class App : Application
             Visible = true,
         };
         if (Diagnostics.SafeMode)
-            _tray.ShowBalloonTip(8000, "Ilha em modo leve", "A última abertura caiu com erro; desta vez sem o vidro. Detalhes em Configurações › Diagnóstico.", Forms.ToolTipIcon.Warning);
+            _tray.ShowBalloonTip(8000, L.T("Ilha em modo leve"), L.T("A última abertura caiu com erro; desta vez sem o vidro. Detalhes em Configurações › Diagnóstico."), Forms.ToolTipIcon.Warning);
     }
 
     // A ordem define a ordem das abas e, dentro de cada aba, a ordem das views.
@@ -92,11 +106,11 @@ public partial class App : Application
 
     Forms.ContextMenuStrip TrayMenu(IslandWindow island)
     {
-        var startup = new Forms.ToolStripMenuItem("Iniciar com o Windows") { Checked = StartsWithWindows, CheckOnClick = true };
+        var startup = new Forms.ToolStripMenuItem(L.T("Iniciar com o Windows")) { Checked = StartsWithWindows, CheckOnClick = true };
         startup.CheckedChanged += (_, _) => StartsWithWindows = startup.Checked;
-        var locked = new Forms.ToolStripMenuItem("Travar posição") { Checked = island.PositionLocked, CheckOnClick = true };
+        var locked = new Forms.ToolStripMenuItem(L.T("Travar posição")) { Checked = island.PositionLocked, CheckOnClick = true };
         locked.CheckedChanged += (_, _) => island.PositionLocked = locked.Checked;
-        var hidden = new Forms.ToolStripMenuItem("Esconder a ilha") { CheckOnClick = true };
+        var hidden = new Forms.ToolStripMenuItem(L.T("Esconder a ilha")) { CheckOnClick = true };
         hidden.CheckedChanged += (_, _) => island.UserHidden = hidden.Checked;
         island.HiddenChanged += () => hidden.Checked = island.UserHidden;
         var menu = new Forms.ContextMenuStrip();
@@ -105,12 +119,12 @@ public partial class App : Application
             ? (m.Text ?? "", m.CheckOnClick ? m.Checked : (bool?)null, (Action?)m.PerformClick)
             : ("", null, null));
         menu.Items.Add(hidden);
-        menu.Items.Add("Centralizar no topo", null, (_, _) => island.CenterOnTop());
+        menu.Items.Add(L.T("Centralizar no topo"), null, (_, _) => island.CenterOnTop());
         menu.Items.Add(locked);
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Configurações…", null, (_, _) => SettingsWindow.ShowOrFocus());
+        menu.Items.Add(L.T("Configurações…"), null, (_, _) => SettingsWindow.ShowOrFocus());
         menu.Items.Add(startup);
-        menu.Items.Add("Sair", null, (_, _) => Shutdown());
+        menu.Items.Add(L.T("Sair"), null, (_, _) => Shutdown());
         return menu;
     }
 

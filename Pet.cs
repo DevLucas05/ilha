@@ -66,8 +66,8 @@ sealed class PetLayer : Canvas
         Children.Add(_z);
         _z.Foreground = Ui.Dim;
         Cursor = Cursors.Hand;
-        System.Windows.Automation.AutomationProperties.SetName(this, "Personagem");
-        ToolTip = "Clique para mudar a emoção";
+        System.Windows.Automation.AutomationProperties.SetName(this, L.T("Personagem"));
+        ToolTip = L.T("Clique para mudar a emoção");
         MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true;
@@ -202,11 +202,11 @@ sealed class PetLayer : Canvas
             _ => "M 12,19.6 Q 14,21.4 16,19.6",
         });
         _brows.Data = mood == Mood.Angry ? Geometry.Parse("M 7,10 L 12,11.6 M 21,10 L 16,11.6") : null;
-        System.Windows.Automation.AutomationProperties.SetItemStatus(this, mood switch
+        System.Windows.Automation.AutomationProperties.SetItemStatus(this, L.T(mood switch
         {
             Mood.Happy => "feliz", Mood.Surprised => "surpreso", Mood.Love => "apaixonado", Mood.Angry => "bravo",
             Mood.Dizzy => "tonto", Mood.Sleeping => "dormindo", _ => "normal",
-        });
+        }));
         _z.Visibility = mood == Mood.Sleeping ? Visibility.Visible : Visibility.Hidden;
         SetLeft(_z, 21);
         SetTop(_z, 2);

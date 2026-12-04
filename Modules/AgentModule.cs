@@ -36,7 +36,7 @@ sealed class AgentModule : IIslandModule
     [
         "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
         "--effort", "low", "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
-        "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "", "--system-prompt", SystemPrompt,
+        "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "", "--system-prompt", L.T(SystemPrompt),   // em inglês, pede a resposta em inglês
     ];
 
     static readonly Brush Working = Freeze(new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF)));
@@ -111,7 +111,7 @@ sealed class AgentModule : IIslandModule
             Background = Brushes.Transparent, Foreground = Ui.Text, CaretBrush = Ui.Text, BorderThickness = new Thickness(0),
             Padding = new Thickness(8, 7, 8, 7), FontSize = 13, FocusVisualStyle = null,
         };
-        _placeholder.Text = "Pergunte ao Claude…";
+        _placeholder.Text = L.T("Pergunte ao Claude…");
         _placeholder.Margin = new Thickness(11, 0, 0, 0);
         _placeholder.IsHitTestVisible = false;
         _input.TextChanged += (_, _) => _placeholder.Visibility = _input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -120,13 +120,13 @@ sealed class AgentModule : IIslandModule
         _input.GotKeyboardFocus += (_, _) => { try { EnsureProcess(); } catch (Exception) { /* o Send mostra o erro */ } };
 
         var send = Ui.Button("", 14, Send);
-        send.ToolTip = "Enviar";
+        send.ToolTip = L.T("Enviar");
         var reset = Ui.Button("", 14, NewConversation);
-        reset.ToolTip = "Nova conversa";
+        reset.ToolTip = L.T("Nova conversa");
         // Voz: o ditado do próprio Windows (Win+H) escreve no campo; Enter envia como sempre. Nada de serviço novo.
         var voice = Ui.Button("", 14, Dictate);
-        voice.ToolTip = "Falar (ditado do Windows, Win+H)";
-        System.Windows.Automation.AutomationProperties.SetName(voice, "Falar com o agente");
+        voice.ToolTip = L.T("Falar (ditado do Windows, Win+H)");
+        System.Windows.Automation.AutomationProperties.SetName(voice, L.T("Falar com o agente"));
         DockPanel.SetDock(reset, Dock.Right);
         DockPanel.SetDock(send, Dock.Right);
         DockPanel.SetDock(voice, Dock.Right);
@@ -151,7 +151,7 @@ sealed class AgentModule : IIslandModule
         Keyboard.Focus(_input);
         using var speech = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy");
         SetStatus(speech?.GetValue("HasAccepted") is 1 ? null
-            : "Para falar, ligue o ditado do Windows: Configurações › Privacidade e segurança › Fala › Reconhecimento de fala online");
+            : L.T("Para falar, ligue o ditado do Windows: Configurações › Privacidade e segurança › Fala › Reconhecimento de fala online"));
         _input.Dispatcher.BeginInvoke(() => Native.SendChord(0x5B /* Win */, 0x48 /* H */), System.Windows.Threading.DispatcherPriority.Input);
     }
 
@@ -210,15 +210,15 @@ sealed class AgentModule : IIslandModule
         AddLine(text, Ui.Dim, 12);
         _answer = AddLine("", Ui.Text, 13);
         _raw = "";
-        SetBusy(true, "pensando…");
+        SetBusy(true, L.T("pensando…"));
         try
         {
             EnsureProcess();
             _process!.StandardInput.WriteLine(JsonSerializer.Serialize(new { type = "user", message = new { role = "user", content = text } }));
             _process.StandardInput.Flush();
         }
-        catch (Win32Exception) { Fail("Não encontrei o Claude Code (claude.exe). Instale e entre na sua conta nele."); }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException) { Fail("O Claude Code parou: " + (_lastError ?? ex.Message)); }
+        catch (Win32Exception) { Fail(L.T("Não encontrei o Claude Code (claude.exe). Instale e entre na sua conta nele.")); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException) { Fail(L.F("O Claude Code parou: {0}", _lastError ?? ex.Message)); }
     }
 
     void EnsureProcess()
@@ -237,7 +237,7 @@ sealed class AgentModule : IIslandModule
         p.OutputDataReceived += (_, e) => { if (e.Data != null) _ui.BeginInvoke(() => OnLine(p, e.Data)); };
         p.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) _lastError = e.Data; };
         p.EnableRaisingEvents = true;
-        p.Exited += (_, _) => _ui.BeginInvoke(() => { if (_process == p && _busy) Fail("O Claude Code fechou: " + (_lastError ?? "sem detalhe")); });
+        p.Exited += (_, _) => _ui.BeginInvoke(() => { if (_process == p && _busy) Fail(L.F("O Claude Code fechou: {0}", _lastError ?? L.T("sem detalhe"))); });
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();
         _process = p;
@@ -276,7 +276,7 @@ sealed class AgentModule : IIslandModule
         }
         if (Str(ev, "type") != "content_block_start" || !ev.TryGetProperty("content_block", out var block)) return;
         if (Str(block, "type") == "tool_use")
-            SetStatus(Str(block, "name") == "WebSearch" ? "pesquisando na web…" : "lendo uma página…");
+            SetStatus(Str(block, "name") == "WebSearch" ? L.T("pesquisando na web…") : L.T("lendo uma página…"));
         else if (Str(block, "type") == "text" && _raw.Length > 0)
             _raw += "\n\n";   // texto depois de usar uma ferramenta
     }
@@ -286,7 +286,7 @@ sealed class AgentModule : IIslandModule
         if (_answer == null) return;
         bool error = Str(result, "subtype") != "success" ||
                      (result.TryGetProperty("is_error", out var e) && e.ValueKind == JsonValueKind.True);
-        if (error) _raw += (_raw.Length > 0 ? "\n\n" : "") + "Erro: " + (Str(result, "result") is { Length: > 0 } r ? r : Str(result, "subtype"));
+        if (error) _raw += (_raw.Length > 0 ? "\n\n" : "") + L.F("Erro: {0}", Str(result, "result") is { Length: > 0 } r ? r : Str(result, "subtype"));
         else if (_raw.Length == 0) _raw = Str(result, "result");
         Render(_answer, _raw);
         _scroll.ScrollToEnd();
@@ -309,7 +309,7 @@ sealed class AgentModule : IIslandModule
         _busy = busy;
         SetStatus(status);
         _compactDot.Fill = busy ? Working : Done;
-        _compactText.Text = busy ? "Claude respondendo…" : "Claude respondeu";
+        _compactText.Text = busy ? L.T("Claude respondendo…") : L.T("Claude respondeu");
         Changed?.Invoke();
     }
 

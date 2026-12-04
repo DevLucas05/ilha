@@ -34,7 +34,7 @@ sealed class KeyboardModule : IIslandModule
     void Check()
     {
         bool caps = CapsLockOn();
-        if (caps != _caps) { _caps = caps; Show(caps ? "Caps Lock ligado" : "Caps Lock desligado"); }
+        if (caps != _caps) { _caps = caps; Show(caps ? L.T("Caps Lock ligado") : L.T("Caps Lock desligado")); }
         var now = Foreground();
         if (now.Window == _last.Window && now.Layout != _last.Layout && now.Layout != IntPtr.Zero) Show(LayoutName(now.Layout));
         _last = now;
@@ -54,7 +54,7 @@ sealed class KeyboardModule : IIslandModule
     static string LayoutName(IntPtr layout)
     {
         try { return CultureInfo.GetCultureInfo((int)((long)layout & 0xFFFF)).DisplayName; }
-        catch (CultureNotFoundException) { return "Layout do teclado trocado"; }
+        catch (CultureNotFoundException) { return L.T("Layout do teclado trocado"); }
     }
 
     static bool CapsLockOn() => (GetKeyState(0x14) & 1) != 0;

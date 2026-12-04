@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,7 +14,6 @@ namespace Ilha;
 sealed class DownloadsModule : IIslandModule
 {
     static readonly string[] Partial = [".crdownload", ".part", ".download"];
-    static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     readonly string? _folder = DownloadsFolder();
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -33,7 +31,7 @@ sealed class DownloadsModule : IIslandModule
     static DownloadsModule()
     {
         Debug.Assert(FinalName("relatorio.pdf.crdownload") == "relatorio.pdf");
-        Debug.Assert(Speed(2_400_000) == "2,3 MB/s");
+        Debug.Assert(Speed(2_400_000).Replace(',', '.') == "2.3 MB/s");   // vírgula ou ponto: depende do idioma
     }
 
     public DownloadsModule()
@@ -53,8 +51,8 @@ sealed class DownloadsModule : IIslandModule
     static string FinalName(string partial) => Path.GetFileNameWithoutExtension(partial);
 
     static string Speed(double bytesPerSecond) => bytesPerSecond >= 1_000_000
-        ? (bytesPerSecond / 1_048_576).ToString("0.0", PtBr) + " MB/s"
-        : (bytesPerSecond / 1024).ToString("0", PtBr) + " KB/s";
+        ? (bytesPerSecond / 1_048_576).ToString("0.0", L.Culture) + " MB/s"
+        : (bytesPerSecond / 1024).ToString("0", L.Culture) + " KB/s";
 
     void Scan()
     {
@@ -95,13 +93,14 @@ sealed class DownloadsModule : IIslandModule
     void ShowText()
     {
         var before = _rows.Visibility;
-        if (_justDone != null && _active.Count == 0) _compactText.Text = "Concluído: " + _justDone;
+        if (_justDone != null && _active.Count == 0) _compactText.Text = L.F("Concluído: {0}", _justDone);
         else if (_active.Count > 0)
         {
             var (file, (_, speed)) = _active.First();
             _compactText.Text = $"{FinalName(Path.GetFileName(file))} · {Speed(speed)}";
         }
-        _rows.Text = string.Join("\n", _active.Select(a => $"Baixando {FinalName(Path.GetFileName(a.Key))} · {a.Value.Size / 1_048_576.0:0.0} MB · {Speed(a.Value.Speed)}"));
+        _rows.Text = string.Join("\n", _active.Select(a => L.F("Baixando {0} · {1} MB · {2}",
+            FinalName(Path.GetFileName(a.Key)), (a.Value.Size / 1_048_576.0).ToString("0.0", L.Culture), Speed(a.Value.Speed))));
         _rows.Visibility = _active.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Changed?.Invoke();
     }

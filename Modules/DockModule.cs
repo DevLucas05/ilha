@@ -35,7 +35,7 @@ sealed class DockModule : IIslandModule
     public DockModule()
     {
         var hint = Ui.Label(11, Ui.Dim);
-        hint.Text = "Da barra de tarefas; mais pelo alfinete da Prateleira";
+        hint.Text = L.T("Da barra de tarefas; mais pelo alfinete da Prateleira");
         hint.Margin = new Thickness(0, 4, 0, 0);
         ExpandedView = new StackPanel { Children = { _grid, hint } };
         // A barra de tarefas pode mudar a qualquer hora: lê de novo toda vez que a aba aparece.
@@ -96,7 +96,7 @@ sealed class DockModule : IIslandModule
         button.Content = new StackPanel { Width = 64, Children = { Icon(path), name } };
         button.Padding = new Thickness(2, 6, 2, 4);
         button.Margin = new Thickness(0, 0, 4, 4);
-        button.ToolTip = removable ? $"{path}\nBotão direito tira do dock" : path;
+        button.ToolTip = removable ? path + "\n" + L.T("Botão direito tira do dock") : path;
         System.Windows.Automation.AutomationProperties.SetName(button, title);
         if (removable) button.MouseRightButtonUp += (_, e) => { Unpin(path); e.Handled = true; };
         return button;

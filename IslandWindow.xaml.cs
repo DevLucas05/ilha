@@ -98,7 +98,7 @@ public partial class IslandWindow : Window
             var tab = Ui.Button(first.PageGlyph, 14, () => ShowPage(page));
             if (first.PageIcon is { } icon) tab.Content = icon;   // ícone desenhado (ex.: a faísca do Claude)
             tab.Tag = page;
-            tab.ToolTip = page;
+            tab.ToolTip = L.T(page);
             tab.Margin = new Thickness(1, 0, 1, 0);
             tab.Padding = new Thickness(7, 4, 7, 4);   // 10+ abas: precisam caber nos 356 px da ilha aberta
             _tabButtons[page] = tab;
@@ -929,7 +929,7 @@ public partial class IslandWindow : Window
     static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
     // Estado para leitor de tela (e para os testes de UI Automation): compacta, aberta ou alça.
-    void UpdateStatus() => System.Windows.Automation.AutomationProperties.SetItemStatus(this, Tucked ? "alça" : _open ? "aberta" : "compacta");
+    void UpdateStatus() => System.Windows.Automation.AutomationProperties.SetItemStatus(this, L.T(Tucked ? "alça" : _open ? "aberta" : "compacta"));
 
 #if DEBUG
     /// <summary>Teste visual (--render): espera os módulos carregarem, desenha a janela num PNG e fecha o app.</summary>

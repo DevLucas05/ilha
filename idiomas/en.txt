@@ -1,0 +1,344 @@
+# Ilha - English. One line per text: Portuguese, a Tab, English. Missing lines stay in Portuguese.
+Pergunte ao Claude…	Ask Claude…
+Enviar	Send
+Nova conversa	New conversation
+Falar (ditado do Windows, Win+H)	Speak (Windows dictation, Win+H)
+Falar com o agente	Talk to the agent
+Para falar, ligue o ditado do Windows: Configurações › Privacidade e segurança › Fala › Reconhecimento de fala online	To speak, turn on Windows dictation: Settings › Privacy & security › Speech › Online speech recognition
+pensando…	thinking…
+Não encontrei o Claude Code (claude.exe). Instale e entre na sua conta nele.	Couldn't find Claude Code (claude.exe). Install it and sign in to your account.
+O Claude Code parou: {0}	Claude Code stopped: {0}
+O Claude Code fechou: {0}	Claude Code closed: {0}
+sem detalhe	no details
+pesquisando na web…	searching the web…
+lendo uma página…	reading a page…
+Erro: {0}	Error: {0}
+Claude respondendo…	Claude is answering…
+Claude respondeu	Claude answered
+Padrão	Default
+Tema {0}	{0} theme
+Tema	Theme
+Texto	Text
+Destaque	Accent
+Fundo	Background
+Cor do texto	Text color
+Cor de destaque	Accent color
+Cor do fundo	Background color
+Entalhe	Notch
+Flutuante	Floating
+Forma	Shape
+Vidro	Glass
+Sólido	Solid
+Foto…	Photo…
+Estilo	Style
+Fonte	Font
+Seguir o Windows	Follow Windows
+Sempre	Always
+Animações	Animations
+A borda da ilha acende com o som que está tocando	The island's edge lights up with whatever is playing
+Estações	Seasons
+Partículas da estação do ano dentro da ilha compacta	Seasonal particles inside the compact island
+Física líquida	Liquid physics
+A ilha estica ao ser arrastada e balança ao parar	The island stretches when dragged and wobbles when it stops
+Efeitos	Effects
+Nenhum	None
+Bolinha	Blob
+Gato	Cat
+Personagem	Pet
+Mais opções…	More options…
+Restaurar	Reset
+Foto de fundo da ilha	Island background photo
+Imagens	Images
+Escuro	Dark
+Claro	Light
+Meia-noite	Midnight
+Floresta	Forest
+Vinho	Wine
+Ameixa	Plum
+Café	Coffee
+precisa de você	needs you
+trabalhando	working
+terminou	done
+sessão	session
+Permitir	Allow
+Negar	Deny
+No terminal	In terminal
+Claude quer usar {0}	Claude wants to use {0}
+Claude · {0} quer usar {1}	Claude · {0} wants to use {1}
++{0} na fila	+{0} queued
+{0} arquivos	{0} files
+Área de transferência	Clipboard
+Limpar	Clear
+MAIÚSCULAS	UPPERCASE
+minúsculas	lowercase
+Título	Title Case
+Limpar espaços	Trim spaces
+No último texto copiado	On the last copied text
+Nada copiado ainda.	Nothing copied yet.
+ddd d MMM	ddd, MMM d
+carregando {0}%	charging {0}%
+Área de trabalho limpa	Clean desktop
+Desligar	Turn off
+Não perturbe	Do not disturb
+Bloquear	Lock
+Suspender	Sleep
+Reiniciar	Restart
+Confirmar?	Confirm?
+Não perturbe até {0:HH:mm}	Do not disturb until {0:HH:mm}
+Muta o microfone do Discord no Windows	Mutes Discord's microphone in Windows
+Microfone do Discord	Discord microphone
+Ilha — chamada do Discord	Ilha — Discord call
+Da barra de tarefas; mais pelo alfinete da Prateleira	From the taskbar; add more with the Shelf pin
+Botão direito tira do dock	Right-click to remove from the dock
+Concluído: {0}	Done: {0}
+Baixando {0} · {1} MB · {2}	Downloading {0} · {1} MB · {2}
+Ilha em modo leve	Ilha in lite mode
+A última abertura caiu com erro; desta vez sem o vidro. Detalhes em Configurações › Diagnóstico.	The last launch crashed; running without the glass this time. Details in Settings › Diagnostics.
+Iniciar com o Windows	Start with Windows
+Travar posição	Lock position
+Esconder a ilha	Hide the island
+Centralizar no topo	Center at the top
+Configurações…	Settings…
+Sair	Quit
+Fundo: {0}	Background: {0}
+Atalho Ctrl+Alt+O registrado	Ctrl+Alt+O shortcut registered
+Ctrl+Alt+O está com outro programa	Ctrl+Alt+O is taken by another program
+Música (SMTC): {0} player(s) com mídia agora	Music (SMTC): {0} player(s) with media now
+Música (SMTC) indisponível: {0}	Music (SMTC) unavailable: {0}
+Saída de áudio padrão encontrada	Default audio output found
+Sem saída de áudio padrão	No default audio output
+OCR: nenhum idioma instalado no Windows	OCR: no language installed in Windows
+Notificações: acesso permitido	Notifications: access allowed
+Notificações: sem acesso (Privacidade e segurança › Notificações)	Notifications: no access (Privacy & security › Notifications)
+NVIDIA App: atalhos de gravação lidos	NVIDIA App: recording shortcuts read
+NVIDIA App não encontrada (a gravação fica de fora)	NVIDIA App not found (recording is unavailable)
+Claude Code: {0} hooks da Ilha no settings.json	Claude Code: {0} Ilha hooks in settings.json
+Claude Code: só {0} de 6 hooks da Ilha	Claude Code: only {0} of 6 Ilha hooks
+Claude Code: hooks da Ilha não instalados	Claude Code: Ilha hooks not installed
+Ditado do Windows ligado	Windows dictation on
+Ditado do Windows desligado (Privacidade e segurança › Fala)	Windows dictation off (Privacy & security › Speech)
+Último erro: {0} (modo leve agora)	Last error: {0} (lite mode now)
+Último erro: {0}	Last error: {0}
+Nenhum erro registrado	No errors recorded
+alça	handle
+aberta	open
+compacta	compact
+Caps Lock ligado	Caps Lock on
+Caps Lock desligado	Caps Lock off
+Layout do teclado trocado	Keyboard layout changed
+Microfone: {0}	Microphone: {0}
+Câmera: {0}	Camera: {0}
+Volume por app	Volume per app
+Favoritar	Favorite
+Automático	Automatic
+Nada tocando	Nothing playing
+Nova nota…	New note…
+Clique para copiar	Click to copy
+Apagar	Delete
+Nenhuma nota ainda.	No notes yet.
+Nenhuma notificação	No notifications
+Sem acesso às notificações: Configurações do Windows › Privacidade e segurança › Notificações	No access to notifications: Windows Settings › Privacy & security › Notifications
+Dispensar {0}	Dismiss {0}
+agora	now
+dd/MM	MM/dd
+Ações rápidas	Quick actions
+Recorte	Snip
+Tela inteira	Full screen
+Cor	Color
+Abrir	Open
+Editar	Edit
+Últimos {0} min	Last {0} min
+Últimos {0} s	Last {0} s
+Gravar / parar	Record / stop
+Replay liga/desliga	Replay on/off
+A NVIDIA não salvou. Ligue o Replay e, fora de jogos, a captura da área de trabalho (Alt+Z › Configurações › Controle de privacidade).	NVIDIA didn't save. Turn on Replay and, outside games, desktop capture (Alt+Z › Settings › Privacy control).
+O Windows não aceitou o atalho da NVIDIA (programa de administrador na frente?)	Windows rejected the NVIDIA shortcut (an admin program in front?)
+Vídeo salvo: {0}	Video saved: {0}
+Não deu: {0}	Failed: {0}
+Print copiado e salvo	Screenshot copied and saved
+Print salvo (não deu para copiar)	Screenshot saved (couldn't copy it)
+O Windows não tem idioma com OCR instalado	Windows has no OCR language installed
+Nenhum texto encontrado nessa área	No text found in that area
+Texto copiado: {0}	Text copied: {0}
+Texto: {0}	Text: {0}
+Nenhum QR nessa área: pegue o código inteiro	No QR code in that area: include the whole code
+QR copiado: {0}	QR copied: {0}
+{0} copiado	{0} copied
+Nenhum programa abre isso no Windows	No program in Windows opens this
+Solte arquivos aqui para guardar e arrastar depois	Drop files here to keep them and drag them out later
+Converter p/ PNG	Convert to PNG
+Converter p/ JPG	Convert to JPG
+Zipar	Zip
+Compartilhar	Share
+{0} na prateleira. Arraste de volta para qualquer programa.	{0} on the shelf. Drag it back into any program.
+Tirar {0}	Remove {0}
+{0} está no dock (aba Apps).	{0} is in the dock (Apps tab).
+Fixar no dock	Pin to dock
+Fixar {0}	Pin {0}
+Nenhum programa abre esse arquivo.	No program opens this file.
+Zipando…	Zipping…
+sem pasta para gravar o zip	no folder to write the zip to
+Zip criado: {0}	Zip created: {0}
+Não deu para zipar: {0}	Couldn't zip: {0}
+Prateleira da Ilha	Ilha shelf
+Um arquivo da prateleira sumiu.	A shelf file is gone.
+Não deu para converter {0}: {1}	Couldn't convert {0}: {1}
+{0} convertida(s) para {1}, ao lado das originais.	{0} converted to {1}, next to the originals.
+Cronômetro	Stopwatch
+Alarme	Alarm
+Alarme {0}	Alarm {0}
+Acabou	Time's up
+Foco {0}	Focus {0}
+Pausa {0}	Break {0}
+Alarme {0} · {1}	Alarm {0} · {1}
+Hora do foco	Focus time
+Hora da pausa	Break time
+Sons do sistema	System sounds
+Programa encerrado	Program closed
+Digite sua cidade e aperte Enter	Type your city and press Enter
+Cidade não encontrada	City not found
+Sem conexão com o serviço de clima	Can't reach the weather service
+Atualizado às {0:HH:mm}	Updated at {0:HH:mm}
+sensação {0}° · máx {1}° mín {2}° · umidade {3}% · vento {4} km/h	feels like {0}° · high {1}° low {2}° · humidity {3}% · wind {4} km/h
+UV {0} · sol {1}–{2}	UV {0} · sun {1}–{2}
+Chuva provável por volta das {0:HH:mm}	Rain likely around {0:HH:mm}
+Sem chuva nas próximas 12 horas	No rain in the next 12 hours
+HH'h'	HH':00'
+Clique para mudar a emoção	Click to change the mood
+Clique na cor que quer copiar · Esc cancela	Click the color you want to copy · Esc cancels
+Arraste para escolher a área · Esc cancela	Drag to pick the area · Esc cancels
+Vermelho	Red
+Amarelo	Yellow
+Azul	Blue
+Preto	Black
+Branco	White
+Ilha — editar print	Ilha — edit screenshot
+Área de desenho	Drawing area
+Caneta	Pen
+Marca-texto	Highlighter
+Cor {0}	Color {0}
+Borracha	Eraser
+Desfazer	Undo
+Copiar	Copy
+Salvar	Save
+Copiado	Copied
+A área de transferência está ocupada	The clipboard is busy
+Salvo em {0}	Saved to {0}
+Não deu para salvar: {0}	Couldn't save: {0}
+Lendo…	Reading…
+O Windows não tem idioma com OCR	Windows has no OCR language
+Nenhum texto no print	No text in the screenshot
+Texto copiado	Text copied
+Gelo	Ice
+Creme	Cream
+Menta	Mint
+Rosa	Pink
+Lavanda	Lavender
+Grafite	Graphite
+Laranja	Orange
+Verde	Green
+Ciano	Cyan
+Roxo	Purple
+Azul-noite	Navy
+Névoa	Mist
+Ilha — Configurações	Ilha — Settings
+Idioma	Language
+Reabrir agora	Reopen now
+Vale ao reabrir a ilha.	Takes effect when the island reopens.
+Aparência	Appearance
+PROTAGONISTAS · 12:34 · Ação e coração	HEADLINERS · 12:34 · Heart and soul
+Cor de destaque (barras de volume, botão Permitir)	Accent color (volume bars, Allow button)
+Fundo sólido em vez de vidro	Solid background instead of glass
+No vidro, a cor do fundo tinge a película. Sólido também gasta menos, porque a ilha para de copiar a tela.	With glass, the background color tints the film. Solid also uses less power, because the island stops copying the screen.
+Animações sempre, mesmo com as do Windows desligadas	Always animate, even with Windows animations off
+As animações do Windows estão ligadas: a ilha já se mexe.	Windows animations are on: the island already moves.
+As animações do Windows estão desligadas (Mostrar animações no Windows). Sem esta opção, a ilha fica parada.	Windows animations are off (Show animations in Windows). Without this option, the island stays still.
+Restaurar a aparência padrão	Restore the default appearance
+Comportamento	Behavior
+Abrir ao passar o mouse depois de	Open on hover after
+Fechar depois que o cursor sai	Close after the cursor leaves
+Tamanho da ilha	Island size
+Lembrar uma posição para cada programa em primeiro plano	Remember a position for each foreground program
+Ligado: arrastar a ilha com um programa na frente guarda o lugar só para ele.	On: dragging the island while a program is in front saves the spot for that program only.
+Ir para o monitor onde está o cursor	Move to the monitor with the cursor
+Com mais de um monitor: a ilha muda de tela junto com o mouse, no mesmo lugar relativo.	With more than one monitor: the island follows the mouse to its screen, in the same relative spot.
+Esconder a ilha nestes programas (nome do processo, separados por vírgula)	Hide the island in these programs (process names, comma-separated)
+Ex.: Teams, obs64. Em tela cheia (jogo, vídeo) ela já some sozinha.	E.g.: Teams, obs64. In full screen (games, video) it already hides by itself.
+Ficar transparente quando não há nada acontecendo	Fade out when nothing is happening
+Sem atividade e com o mouse longe, depois de 5 s a ilha compacta fica a 35%; volta ao passar o mouse.	With no activity and the mouse away, after 5 s the compact island drops to 35%; it comes back on hover.
+Abas da ilha (desmarque para esconder; ↑ ↓ mudam a ordem)	Island tabs (uncheck to hide; ↑ ↓ change the order)
+Subir {0}	Move {0} up
+Descer {0}	Move {0} down
+Widgets da área de trabalho	Desktop widgets
+Ficam atrás das janelas. Arraste para mover; botão direito troca o tamanho ou fecha.	They stay behind windows. Drag to move; right-click to resize or close.
+Fechar todos	Close all
+Conjuntos: guarde os widgets de agora com um nome e troque entre eles depois.	Sets: save the current widgets under a name and switch between them later.
+Nome do conjunto	Set name
+Salvar conjunto	Save set
+Abrir este conjunto (troca os widgets abertos)	Open this set (replaces the open widgets)
+Abrir conjunto {0}	Open set {0}
+Apagar o conjunto (os widgets abertos ficam)	Delete the set (the open widgets stay)
+Apagar conjunto {0}	Delete set {0}
+Diagnóstico	Diagnostics
+Conferir agora	Check now
+Copiar relatório	Copy report
+falha	failed
+Outra…	Other…
+tirar o início com o Windows	remove start with Windows
+settings.json do Claude Code não é JSON válido: os hooks ficam (tire à mão)	Claude Code's settings.json isn't valid JSON: the hooks stay (remove them by hand)
+tirar os hooks da Ilha do settings.json do Claude Code (cópia em settings.json.bak-ilha)	remove Ilha's hooks from Claude Code's settings.json (backup in settings.json.bak-ilha)
+tirar a Ilha de Aplicativos instalados	remove Ilha from Installed apps
+apagar o atalho da área de trabalho	delete the desktop shortcut
+apagar a pasta {0}	delete the folder {0}
+ficam: notas, favoritas e configurações (%LOCALAPPDATA%\Ilha e HKCU\Software\Ilha)	kept: notes, favorites and settings (%LOCALAPPDATA%\Ilha and HKCU\Software\Ilha)
+Desinstalar a Ilha?	Uninstall Ilha?
+A Ilha foi desinstalada. Suas notas e configurações ficaram em %LOCALAPPDATA%\Ilha.	Ilha was uninstalled. Your notes and settings remain in %LOCALAPPDATA%\Ilha.
+Pequeno	Small
+Médio	Medium
+Grande	Large
+Fechar este widget	Close this widget
+dddd, d 'de' MMMM	dddd, MMMM d
+Bilhete	Sticky note
+Escreva aqui…	Write here…
+Foto	Photo
+Procurando fotos…	Looking for photos…
+Nenhuma foto em {0}	No photos in {0}
+Neste dia, {0}	On this day, {0}
+d 'de' MMMM 'de' yyyy	MMMM d, yyyy
+Nenhuma foto que dê para abrir	No photo that can be opened
+Escolha a cidade na aba Clima	Pick a city in the Weather tab
+# traduzidos na hora de aparecer: nomes de aba (Page), tempo (Condition), widgets (Kinds), humor do personagem, fundo (diagnóstico) e o prompt do agente
+Início	Home
+Ferramentas	Tools
+Controles	Controls
+Notas	Notes
+Avisos	Notifications
+Prateleira	Shelf
+Clima	Weather
+Céu limpo	Clear sky
+Quase limpo	Mostly clear
+Parcialmente nublado	Partly cloudy
+Nublado	Cloudy
+Neblina	Fog
+Garoa	Drizzle
+Chuva	Rain
+Neve	Snow
+Pancadas de chuva	Rain showers
+Pancadas de neve	Snow showers
+Trovoada	Thunderstorm
+Relógio	Clock
+Sistema	System
+Fotos	Photos
+feliz	happy
+surpreso	surprised
+apaixonado	in love
+bravo	angry
+tonto	dizzy
+dormindo	sleeping
+sólido (Efeitos de transparência desligados no Windows)	solid (Transparency effects are off in Windows)
+sólido (modo leve: a última abertura caiu com erro)	solid (lite mode: the last launch crashed)
+sólido (gráficos leves: sem aceleração de vídeo ou economia de energia)	solid (light graphics: no video acceleration, or energy saver)
+sólido (escolhido na Aparência)	solid (chosen in Appearance)
+vidro	glass
+Você é o assistente da Ilha, uma ilha no topo da tela do Windows do usuário. Responda em português do Brasil, curto e direto: a resposta aparece num espaço pequeno, então evite tabelas e títulos. Pesquise na web quando a pergunta depender de informação atual.	You are the assistant of Ilha, an island at the top of the user's Windows screen. Answer in English, short and direct: the answer appears in a small space, so avoid tables and headings. Search the web when the question depends on current information.
+Mudar o idioma para {0} (reabre a ilha)	Switch the language to {0} (reopens the island)

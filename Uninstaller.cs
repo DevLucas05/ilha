@@ -72,24 +72,24 @@ static class Uninstaller
     {
         var plan = new List<string>();
         using (var run = Registry.CurrentUser.OpenSubKey(RunKey))
-            if (run?.GetValue("Ilha") != null) plan.Add("tirar o início com o Windows");
+            if (run?.GetValue("Ilha") != null) plan.Add(L.T("tirar o início com o Windows"));
         string? cleanedHooks = null;
         try { if (File.Exists(ClaudeSettings)) cleanedHooks = WithoutIslandHooks(File.ReadAllText(ClaudeSettings)); }
-        catch (JsonException) { plan.Add("settings.json do Claude Code não é JSON válido: os hooks ficam (tire à mão)"); }
-        if (cleanedHooks != null) plan.Add("tirar os hooks da Ilha do settings.json do Claude Code (cópia em settings.json.bak-ilha)");
+        catch (JsonException) { plan.Add(L.T("settings.json do Claude Code não é JSON válido: os hooks ficam (tire à mão)")); }
+        if (cleanedHooks != null) plan.Add(L.T("tirar os hooks da Ilha do settings.json do Claude Code (cópia em settings.json.bak-ilha)"));
         using (var cadastro = Registry.CurrentUser.OpenSubKey(UninstallKey))
-            if (cadastro != null) plan.Add("tirar a Ilha de Aplicativos instalados");
+            if (cadastro != null) plan.Add(L.T("tirar a Ilha de Aplicativos instalados"));
         string shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Ilha.lnk");
-        if (File.Exists(shortcut)) plan.Add("apagar o atalho da área de trabalho");
-        if (Installed) plan.Add($"apagar a pasta {InstallDir}");
-        plan.Add("ficam: notas, favoritas e configurações (%LOCALAPPDATA%\\Ilha e HKCU\\Software\\Ilha)");
+        if (File.Exists(shortcut)) plan.Add(L.T("apagar o atalho da área de trabalho"));
+        if (Installed) plan.Add(L.F("apagar a pasta {0}", InstallDir));
+        plan.Add(L.T("ficam: notas, favoritas e configurações (%LOCALAPPDATA%\\Ilha e HKCU\\Software\\Ilha)"));
 
         if (dryRun)
         {
             File.WriteAllLines(Path.Combine(Path.GetTempPath(), "ilha-desinstalar.txt"), plan);
             return;
         }
-        if (MessageBox.Show("Desinstalar a Ilha?\n\n• " + string.Join("\n• ", plan), "Ilha", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (MessageBox.Show(L.T("Desinstalar a Ilha?") + "\n\n• " + string.Join("\n• ", plan), "Ilha", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
         // A ilha aberta segura o exe e a pasta: fecha antes.
@@ -106,6 +106,6 @@ static class Uninstaller
         // O exe em uso não se apaga: um cmd espera este processo sair e apaga a pasta. Só a pasta da cópia instalada.
         if (Installed)
             Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{InstallDir}\"") { CreateNoWindow = true, UseShellExecute = false });
-        MessageBox.Show("A Ilha foi desinstalada. Suas notas e configurações ficaram em %LOCALAPPDATA%\\Ilha.", "Ilha");
+        MessageBox.Show(L.T("A Ilha foi desinstalada. Suas notas e configurações ficaram em %LOCALAPPDATA%\\Ilha."), "Ilha");
     }
 }

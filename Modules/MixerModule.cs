@@ -26,7 +26,7 @@ sealed class MixerModule : IIslandModule
 
     public MixerModule()
     {
-        _title.Text = "Volume por app";
+        _title.Text = L.T("Volume por app");
         _title.Margin = new Thickness(2, 0, 0, 4);
         ExpandedView = new StackPanel { Children = { _title, _rows } };
         _poll.Tick += (_, _) => Refresh();

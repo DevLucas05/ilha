@@ -54,18 +54,18 @@ sealed class QuickActionsModule : IIslandModule
         };
 
         var title = Ui.Label(12, Ui.Dim);
-        title.Text = "Ações rápidas";
+        title.Text = L.T("Ações rápidas");
         var actions = new WrapPanel { Margin = new Thickness(0, 4, 0, 6) };
         foreach (var (label, run) in new (string, Func<Task>)[]
-                 { ("Recorte", RegionShot), ("Tela inteira", FullShot), ("Texto", ReadText), ("QR", ReadQr), ("Cor", PickColor) })
+                 { (L.T("Recorte"), RegionShot), (L.T("Tela inteira"), FullShot), (L.T("Texto"), ReadText), ("QR", ReadQr), (L.T("Cor"), PickColor) })
         {
             var b = Ui.Button(label, 12, () => Run(run), text: true);
             b.Margin = new Thickness(0, 0, 6, 4);
             actions.Children.Add(b);
         }
-        _open = Ui.Button("Abrir", 11, Open, text: true);
+        _open = Ui.Button(L.T("Abrir"), 11, Open, text: true);
         _open.Margin = new Thickness(8, 0, 0, 0);
-        _edit = Ui.Button("Editar", 11, () => { if (_shot != null && _target != null) new ScreenshotEditor(_shot, _target).Show(); }, text: true);
+        _edit = Ui.Button(L.T("Editar"), 11, () => { if (_shot != null && _target != null) new ScreenshotEditor(_shot, _target).Show(); }, text: true);
         _edit.Margin = new Thickness(6, 0, 0, 0);
         _edit.Visibility = Visibility.Collapsed;
         _lastText.MaxWidth = 300;
@@ -95,7 +95,7 @@ sealed class QuickActionsModule : IIslandModule
         label.Margin = new Thickness(0, 0, 8, 4);
         row.Children.Add(label);
         foreach (var (text, hotkey) in new[]
-                 { (s >= 60 ? $"Últimos {s / 60} min" : $"Últimos {s} s", Nvidia.SaveReplay), ("Gravar / parar", Nvidia.Record), ("Replay liga/desliga", Nvidia.ToggleReplay) })
+                 { (s >= 60 ? L.F("Últimos {0} min", s / 60) : L.F("Últimos {0} s", s), Nvidia.SaveReplay), (L.T("Gravar / parar"), Nvidia.Record), (L.T("Replay liga/desliga"), Nvidia.ToggleReplay) })
         {
             var b = Ui.Button(text, 12, () => PressNvidia(text, hotkey), text: true);
             b.Margin = new Thickness(0, 0, 6, 4);
@@ -111,14 +111,14 @@ sealed class QuickActionsModule : IIslandModule
         _replayCheck.Tick += (_, _) =>
         {
             _replayCheck.Stop();
-            Notify(ErrorGlyph, "A NVIDIA não salvou. Ligue o Replay e, fora de jogos, a captura da área de trabalho (Alt+Z › Configurações › Controle de privacidade).");
+            Notify(ErrorGlyph, L.T("A NVIDIA não salvou. Ligue o Replay e, fora de jogos, a captura da área de trabalho (Alt+Z › Configurações › Controle de privacidade)."));
         };
         return row;
     }
 
     void PressNvidia(string label, string hotkey)
     {
-        if (!Nvidia.Press(hotkey)) { Notify(ErrorGlyph, "O Windows não aceitou o atalho da NVIDIA (programa de administrador na frente?)"); return; }
+        if (!Nvidia.Press(hotkey)) { Notify(ErrorGlyph, L.T("O Windows não aceitou o atalho da NVIDIA (programa de administrador na frente?)")); return; }
         Notify(VideoGlyph, $"NVIDIA: {label} ({Nvidia.Describe(Nvidia.Hotkey(hotkey)!)})");
         if (hotkey == Nvidia.SaveReplay) _replayCheck.Start();   // sem vídeo em 20 s, a ilha diz o porquê
     }
@@ -126,7 +126,7 @@ sealed class QuickActionsModule : IIslandModule
     void VideoSaved(string path)
     {
         _replayCheck.Stop();
-        Notify(VideoGlyph, "Vídeo salvo: " + System.IO.Path.GetFileName(path), target: path);
+        Notify(VideoGlyph, L.F("Vídeo salvo: {0}", System.IO.Path.GetFileName(path)), target: path);
     }
 
     async void Run(Func<Task> action)
@@ -137,7 +137,7 @@ sealed class QuickActionsModule : IIslandModule
         // Disco cheio, pasta sem permissão, área de transferência presa por outro programa: avisa, não derruba a ilha.
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException)
         {
-            Notify(ErrorGlyph, "Não deu: " + ex.Message);
+            Notify(ErrorGlyph, L.F("Não deu: {0}", ex.Message));
         }
         finally { _busy = false; }
     }
@@ -159,7 +159,7 @@ sealed class QuickActionsModule : IIslandModule
         _shot = image;
         string path = Capture.SavePng(image);
         bool copied = TryCopy(() => Clipboard.SetImage(image));
-        Notify(CameraGlyph, copied ? "Print copiado e salvo" : "Print salvo (não deu para copiar)", target: path, copied: copied);
+        Notify(CameraGlyph, copied ? L.T("Print copiado e salvo") : L.T("Print salvo (não deu para copiar)"), target: path, copied: copied);
     }
 
     async Task ReadText()
@@ -167,10 +167,10 @@ sealed class QuickActionsModule : IIslandModule
         var shot = Capture.MonitorUnderCursor(out var bounds);
         if (await RegionPicker.PickRegionAsync(shot, bounds) is not { } area) return;
         var text = await Capture.RecognizeTextAsync(area);
-        if (text == null) { Notify(ErrorGlyph, "O Windows não tem idioma com OCR instalado"); return; }
-        if (text.Length == 0) { Notify(TextGlyph, "Nenhum texto encontrado nessa área"); return; }
+        if (text == null) { Notify(ErrorGlyph, L.T("O Windows não tem idioma com OCR instalado")); return; }
+        if (text.Length == 0) { Notify(TextGlyph, L.T("Nenhum texto encontrado nessa área")); return; }
         bool copied = TryCopy(() => Clipboard.SetText(text));
-        Notify(TextGlyph, (copied ? "Texto copiado: " : "Texto: ") + OneLine(text), copied: copied);
+        Notify(TextGlyph, copied ? L.F("Texto copiado: {0}", OneLine(text)) : L.F("Texto: {0}", OneLine(text)), copied: copied);
     }
 
     async Task ReadQr()
@@ -178,9 +178,9 @@ sealed class QuickActionsModule : IIslandModule
         var shot = Capture.MonitorUnderCursor(out var bounds);
         if (await RegionPicker.PickRegionAsync(shot, bounds) is not { } area) return;
         var text = Capture.DecodeQr(area);
-        if (text == null) { Notify(QrGlyph, "Nenhum QR nessa área: pegue o código inteiro"); return; }
+        if (text == null) { Notify(QrGlyph, L.T("Nenhum QR nessa área: pegue o código inteiro")); return; }
         bool copied = TryCopy(() => Clipboard.SetText(text));
-        Notify(QrGlyph, (copied ? "QR copiado: " : "QR: ") + OneLine(text), target: IsWebLink(text) ? text : null, copied: copied);
+        Notify(QrGlyph, copied ? L.F("QR copiado: {0}", OneLine(text)) : "QR: " + OneLine(text), target: IsWebLink(text) ? text : null, copied: copied);
     }
 
     async Task PickColor()
@@ -189,7 +189,7 @@ sealed class QuickActionsModule : IIslandModule
         if (await RegionPicker.PickColorAsync(shot, bounds) is not { } color) return;
         string hex = RegionPicker.Hex(color);
         bool copied = TryCopy(() => Clipboard.SetText(hex));
-        Notify(null, copied ? $"{hex} copiado" : hex, color: color, copied: copied);
+        Notify(null, copied ? L.F("{0} copiado", hex) : hex, color: color, copied: copied);
     }
 
     static string OneLine(string text)
@@ -238,6 +238,6 @@ sealed class QuickActionsModule : IIslandModule
         // Só o arquivo que a própria ilha salvou, ou um link http(s) já conferido.
         if (!File.Exists(_target) && !IsWebLink(_target)) return;
         try { Process.Start(new ProcessStartInfo(_target) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { Notify(ErrorGlyph, "Nenhum programa abre isso no Windows"); }
+        catch (System.ComponentModel.Win32Exception) { Notify(ErrorGlyph, L.T("Nenhum programa abre isso no Windows")); }
     }
 }

@@ -87,7 +87,7 @@ sealed class TimerModule : IIslandModule
         _alarmTime.FontSize = 12;
         _alarmTime.VerticalContentAlignment = VerticalAlignment.Center;
         _alarmTime.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; StartAlarm(); } };
-        _idleExtras = Buttons(Text("Pomodoro", StartPomodoro), Text("Cronômetro", StartStopwatch), _alarmTime, Text("Alarme", StartAlarm));
+        _idleExtras = Buttons(Text("Pomodoro", StartPomodoro), Text(L.T("Cronômetro"), StartStopwatch), _alarmTime, Text(L.T("Alarme"), StartAlarm));
         _idleExtras.Margin = new Thickness(0, 8, 0, 0);
         _idleExtras.HorizontalAlignment = HorizontalAlignment.Right;
         _pauseResume = Ui.Button("", 14, PauseResume);
@@ -200,18 +200,19 @@ sealed class TimerModule : IIslandModule
         var left = _state == State.Running ? _end - DateTime.UtcNow : _left;
         var counted = _mode == Mode.Stopwatch ? _elapsed + (_state == State.Running ? DateTime.UtcNow - _startedAt : TimeSpan.Zero) : TimeSpan.Zero;
         string time = _mode == Mode.Stopwatch ? Ui.Clock(TimeSpan.FromSeconds(Math.Floor(counted.TotalSeconds))) : Display(left);
-        string doneText = _mode == Mode.Alarm ? $"Alarme {_alarmTime.Text.Trim()}" : "Acabou";
+        string doneText = _mode == Mode.Alarm ? L.F("Alarme {0}", _alarmTime.Text.Trim()) : L.T("Acabou");
+        string phase = _focus ? L.F("Foco {0}", time) : L.F("Pausa {0}", time);
         _label.Text = _state switch
         {
             State.Idle => "Timer",
             State.Done => doneText,
-            _ when _mode == Mode.Pomodoro => $"{(_focus ? "Foco" : "Pausa")} {time}",
-            _ when _mode == Mode.Alarm => $"Alarme {_alarmTime.Text.Trim()} · {time}",
+            _ when _mode == Mode.Pomodoro => phase,
+            _ when _mode == Mode.Alarm => L.F("Alarme {0} · {1}", _alarmTime.Text.Trim(), time),
             _ => time,
         };
         _compactText.Text = _state == State.Done ? doneText
-            : _flashing && _mode == Mode.Pomodoro ? (_focus ? "Hora do foco" : "Hora da pausa")
-            : _mode == Mode.Pomodoro ? $"{(_focus ? "Foco" : "Pausa")} {time}" : time;
+            : _flashing && _mode == Mode.Pomodoro ? (_focus ? L.T("Hora do foco") : L.T("Hora da pausa"))
+            : _mode == Mode.Pomodoro ? phase : time;
         _compactText.Foreground = _state == State.Done || _flashing ? Orange : Ui.Text;
         // Anel: quanto falta (contagem) ou os segundos do minuto (cronômetro).
         double fraction = _mode == Mode.Stopwatch ? counted.TotalSeconds % 60 / 60

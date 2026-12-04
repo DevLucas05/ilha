@@ -45,7 +45,7 @@ sealed class NotificationsModule : IIslandModule
         _compactText.Margin = new Thickness(8, 0, 0, 0);
         _compactText.MaxWidth = 300;
         CompactView = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { _bell, _compactText } };
-        _empty.Text = "Nenhuma notificação";
+        _empty.Text = L.T("Nenhuma notificação");
         var scroll = new ScrollViewer { MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _cards };
         ExpandedView = new StackPanel { Children = { _counters, _empty, scroll } };
         _notice.Tick += (_, _) => { _notice.Stop(); Changed?.Invoke(); };
@@ -64,7 +64,7 @@ sealed class NotificationsModule : IIslandModule
             if (!_asked) { _asked = true; await _listener.RequestAccessAsync(); }
             if (_listener.GetAccessStatus() != UserNotificationListenerAccessStatus.Allowed)
             {
-                Show([], "Sem acesso às notificações: Configurações do Windows › Privacidade e segurança › Notificações");
+                Show([], L.T("Sem acesso às notificações: Configurações do Windows › Privacidade e segurança › Notificações"));
                 return;
             }
         }
@@ -85,7 +85,7 @@ sealed class NotificationsModule : IIslandModule
             _notice.Stop();
             _notice.Start();
         }
-        Show(toasts, "Nenhuma notificação");
+        Show(toasts, L.T("Nenhuma notificação"));
         if (fresh.Count > 0) Changed?.Invoke();
     }
 
@@ -144,7 +144,7 @@ sealed class NotificationsModule : IIslandModule
             Changed?.Invoke();
         });
         dismiss.VerticalAlignment = VerticalAlignment.Top;
-        System.Windows.Automation.AutomationProperties.SetName(dismiss, "Dispensar " + t.Title);
+        System.Windows.Automation.AutomationProperties.SetName(dismiss, L.F("Dispensar {0}", t.Title));
         DockPanel.SetDock(dismiss, Dock.Right);
         card = new Border
         {
@@ -159,7 +159,7 @@ sealed class NotificationsModule : IIslandModule
     static string Ago(DateTimeOffset at)
     {
         var d = DateTimeOffset.Now - at;
-        return d.TotalMinutes < 1 ? "agora" : d.TotalHours < 1 ? $"{(int)d.TotalMinutes} min" : d.TotalDays < 1 ? $"{(int)d.TotalHours} h" : at.LocalDateTime.ToString("dd/MM");
+        return d.TotalMinutes < 1 ? L.T("agora") : d.TotalHours < 1 ? $"{(int)d.TotalMinutes} min" : d.TotalDays < 1 ? $"{(int)d.TotalHours} h" : at.LocalDateTime.ToString(L.T("dd/MM"), L.Culture);
     }
 
     // Abre o app da notificação pelo AUMID (o mesmo caminho do menu Iniciar).

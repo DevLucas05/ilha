@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -12,8 +11,6 @@ namespace Ilha;
 /// </summary>
 sealed class ClockModule : IIslandModule
 {
-    static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
-
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly TextBlock _time = Ui.Label(13, Ui.Text, FontWeights.SemiBold), _side = Ui.Label(12, Ui.Dim);
 
@@ -37,11 +34,12 @@ sealed class ClockModule : IIslandModule
     void Update()
     {
         var now = DateTime.Now;
-        Set(_time, now.ToString("HH:mm", PtBr));
+        Set(_time, now.ToString("HH:mm", L.Culture));
         var power = Forms.SystemInformation.PowerStatus;
+        var percent = Math.Round(power.BatteryLifePercent * 100);
         Set(_side, power.BatteryChargeStatus.HasFlag(Forms.BatteryChargeStatus.NoSystemBattery)
-            ? now.ToString("ddd d MMM", PtBr)
-            : $"{(power.PowerLineStatus == Forms.PowerLineStatus.Online ? "carregando " : "")}{Math.Round(power.BatteryLifePercent * 100)}%");
+            ? now.ToString(L.T("ddd d MMM"), L.Culture)
+            : power.PowerLineStatus == Forms.PowerLineStatus.Online ? L.F("carregando {0}%", percent) : $"{percent}%");
     }
 
     static void Set(TextBlock block, string text) { if (block.Text != text) block.Text = text; }

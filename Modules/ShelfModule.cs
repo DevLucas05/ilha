@@ -41,17 +41,17 @@ sealed class ShelfModule : IIslandModule
 
     public ShelfModule()
     {
-        _empty.Text = "Solte arquivos aqui para guardar e arrastar depois";
+        _empty.Text = L.T("Solte arquivos aqui para guardar e arrastar depois");
         _status.TextWrapping = TextWrapping.Wrap;
         _status.TextTrimming = TextTrimming.None;
         _status.Margin = new Thickness(0, 6, 0, 0);
-        _toPng = Action("Converter p/ PNG", () => Convert(".png"));
-        _toJpg = Action("Converter p/ JPG", () => Convert(".jpg"));
-        _actions.Children.Add(Action("Zipar", Zip));
-        _actions.Children.Add(Action("Compartilhar", Share));
+        _toPng = Action(L.T("Converter p/ PNG"), () => Convert(".png"));
+        _toJpg = Action(L.T("Converter p/ JPG"), () => Convert(".jpg"));
+        _actions.Children.Add(Action(L.T("Zipar"), Zip));
+        _actions.Children.Add(Action(L.T("Compartilhar"), Share));
         _actions.Children.Add(_toPng);
         _actions.Children.Add(_toJpg);
-        _actions.Children.Add(Action("Limpar", () => { _items.Clear(); Save(); Rebuild(); }));
+        _actions.Children.Add(Action(L.T("Limpar"), () => { _items.Clear(); Save(); Rebuild(); }));
         var scroll = new ScrollViewer { MaxHeight = 190, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _rows };
         ExpandedView = new StackPanel { Children = { _empty, scroll, _actions, _status } };
         try { if (File.Exists(ListFile)) _items.AddRange(File.ReadAllLines(ListFile).Where(p => File.Exists(p) || Directory.Exists(p))); }
@@ -72,7 +72,7 @@ sealed class ShelfModule : IIslandModule
             if (!_items.Contains(f, StringComparer.OrdinalIgnoreCase) && (File.Exists(f) || Directory.Exists(f))) _items.Add(f);
         Save();
         Rebuild();
-        Say($"{files.Length} na prateleira. Arraste de volta para qualquer programa.");
+        Say(L.F("{0} na prateleira. Arraste de volta para qualquer programa.", files.Length));
     }
 
     void Save()
@@ -113,13 +113,13 @@ sealed class ShelfModule : IIslandModule
         name.MaxWidth = 290;
         var remove = Ui.Button("\uE711", 10, () => { _items.Remove(path); Save(); Rebuild(); });
         remove.Padding = new Thickness(6, 2, 6, 2);
-        System.Windows.Automation.AutomationProperties.SetName(remove, "Tirar " + name.Text);
+        System.Windows.Automation.AutomationProperties.SetName(remove, L.F("Tirar {0}", name.Text));
         DockPanel.SetDock(remove, Dock.Right);
         // Alfinete: põe o app, atalho ou pasta no dock (aba Apps).
-        var pin = Ui.Button("", 10, () => { DockModule.Pin(path); Say(name.Text + " está no dock (aba Apps)."); });
+        var pin = Ui.Button("", 10, () => { DockModule.Pin(path); Say(L.F("{0} está no dock (aba Apps).", name.Text)); });
         pin.Padding = new Thickness(6, 2, 6, 2);
-        pin.ToolTip = "Fixar no dock";
-        System.Windows.Automation.AutomationProperties.SetName(pin, "Fixar " + name.Text);
+        pin.ToolTip = L.T("Fixar no dock");
+        System.Windows.Automation.AutomationProperties.SetName(pin, L.F("Fixar {0}", name.Text));
         DockPanel.SetDock(pin, Dock.Right);
         var row = new DockPanel
         {
@@ -155,7 +155,7 @@ sealed class ShelfModule : IIslandModule
     void Open(string path)
     {
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { Say("Nenhum programa abre esse arquivo."); }
+        catch (System.ComponentModel.Win32Exception) { Say(L.T("Nenhum programa abre esse arquivo.")); }
     }
 
     // Zip ao lado do primeiro item (ou em Downloads, se lá não der); pastas entram inteiras. O zip vai para a prateleira.
@@ -163,7 +163,7 @@ sealed class ShelfModule : IIslandModule
     {
         var items = _items.ToList();
         string name = $"Prateleira {DateTime.Now:yyyy-MM-dd HH-mm-ss}.zip";
-        Say("Zipando…");
+        Say(L.T("Zipando…"));
         try
         {
             string zip = await Task.Run(() =>
@@ -175,14 +175,14 @@ sealed class ShelfModule : IIslandModule
                     try { WriteZip(target, items); return target; }
                     catch (UnauthorizedAccessException) { /* pasta sem permissão: tenta Downloads */ }
                 }
-                throw new UnauthorizedAccessException("sem pasta para gravar o zip");
+                throw new UnauthorizedAccessException(L.T("sem pasta para gravar o zip"));
             });
             _items.Add(zip);
             Save();
             Rebuild();
-            Say("Zip criado: " + System.IO.Path.GetFileName(zip));
+            Say(L.F("Zip criado: {0}", System.IO.Path.GetFileName(zip)));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Say("Não deu para zipar: " + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Say(L.F("Não deu para zipar: {0}", ex.Message)); }
     }
 
     static void WriteZip(string target, List<string> items)
@@ -215,10 +215,10 @@ sealed class ShelfModule : IIslandModule
                     var storage = new List<IStorageItem>();
                     foreach (var p in _items.ToList())
                         storage.Add(File.Exists(p) ? await StorageFile.GetFileFromPathAsync(p) : await StorageFolder.GetFolderFromPathAsync(p));
-                    args.Request.Data.Properties.Title = "Prateleira da Ilha";
+                    args.Request.Data.Properties.Title = L.T("Prateleira da Ilha");
                     args.Request.Data.SetStorageItems(storage);
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileNotFoundException) { args.Request.FailWithDisplayText("Um arquivo da prateleira sumiu."); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileNotFoundException) { args.Request.FailWithDisplayText(L.T("Um arquivo da prateleira sumiu.")); }
                 finally { deferral.Complete(); }
             };
         }
@@ -243,11 +243,11 @@ sealed class ShelfModule : IIslandModule
                 _items.Add(target);
                 done++;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException) { Say($"Não deu para converter {System.IO.Path.GetFileName(path)}: {ex.Message}"); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException) { Say(L.F("Não deu para converter {0}: {1}", System.IO.Path.GetFileName(path), ex.Message)); }
         }
         Save();
         Rebuild();
-        if (done > 0) Say($"{done} convertida(s) para {extension[1..].ToUpperInvariant()}, ao lado das originais.");
+        if (done > 0) Say(L.F("{0} convertida(s) para {1}, ao lado das originais.", done, extension[1..].ToUpperInvariant()));
     }
 
     static BitmapSource OnWhite(BitmapSource image)

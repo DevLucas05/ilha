@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,10 +24,10 @@ sealed class NoteWidget : Grid
     {
         _file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", $"bilhete-{id}.txt");
         _text.Foreground = _text.CaretBrush = Ui.Text;
-        System.Windows.Automation.AutomationProperties.SetName(_text, "Bilhete");
+        System.Windows.Automation.AutomationProperties.SetName(_text, L.T("Bilhete"));
         try { if (File.Exists(_file)) _text.Text = File.ReadAllText(_file); }
         catch (IOException) { }
-        var hint = new TextBlock { Text = "Escreva aqui…", Foreground = Ui.Dim, FontSize = 14, IsHitTestVisible = false };
+        var hint = new TextBlock { Text = L.T("Escreva aqui…"), Foreground = Ui.Dim, FontSize = 14, IsHitTestVisible = false };
         hint.Visibility = _text.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         // Salva um segundo depois da última tecla: nada se perde, e o disco não é gravado a cada letra.
         _text.TextChanged += (_, _) =>
@@ -75,14 +74,14 @@ sealed class PhotoWidget : Grid
     {
         ClipToBounds = true;
         _caption.Foreground = Ui.Text;
-        System.Windows.Automation.AutomationProperties.SetName(_image, "Foto");
+        System.Windows.Automation.AutomationProperties.SetName(_image, L.T("Foto"));
         Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _image });
         Children.Add(new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), VerticalAlignment = VerticalAlignment.Bottom,
             Padding = new Thickness(6, 2, 6, 2), Child = _caption,
         });
-        _caption.Text = "Procurando fotos…";
+        _caption.Text = L.T("Procurando fotos…");
         string dir = folder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
         _next.Tick += (_, _) => Show(_index + 1);
         Widgets.PausedChanged += () => _next.IsEnabled = !Widgets.Paused && _photos.Count > 1;
@@ -90,7 +89,7 @@ sealed class PhotoWidget : Grid
         Task.Run(() => Scan(dir)).ContinueWith(t => Dispatcher.BeginInvoke(() =>
         {
             _photos = Order(t.Result, DateTime.Today);
-            if (_photos.Count == 0) { _caption.Text = "Nenhuma foto em " + Path.GetFileName(dir); return; }
+            if (_photos.Count == 0) { _caption.Text = L.F("Nenhuma foto em {0}", Path.GetFileName(dir)); return; }
             Show(0);
             _next.Start();
         }));
@@ -134,8 +133,8 @@ sealed class PhotoWidget : Grid
                 bitmap.Freeze();
                 _image.Source = bitmap;
                 _image.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(Ui.Motion ? 500 : 0)));
-                _caption.Text = OnThisDay(taken, DateTime.Today) ? $"Neste dia, {taken.Year}"
-                    : taken.ToString("d 'de' MMMM 'de' yyyy", CultureInfo.GetCultureInfo("pt-BR"));
+                _caption.Text = OnThisDay(taken, DateTime.Today) ? L.F("Neste dia, {0}", taken.Year)
+                    : taken.ToString(L.T("d 'de' MMMM 'de' yyyy"), L.Culture);
                 return;
             }
             catch (Exception ex) when (ex is NotSupportedException or IOException or UriFormatException or ArgumentException or FileFormatException)
@@ -143,7 +142,7 @@ sealed class PhotoWidget : Grid
                 _photos.RemoveAt(_index);   // arquivo que o Windows não sabe abrir: sai da fila e tenta o próximo
             }
         }
-        _caption.Text = "Nenhuma foto que dê para abrir";
+        _caption.Text = L.T("Nenhuma foto que dê para abrir");
     }
 }
 
@@ -167,7 +166,7 @@ sealed class WeatherWidget : StackPanel
 
     void Show()
     {
-        if (WeatherModule.Last is not { } w) { _temp.Text = "—"; _condition.Text = "Escolha a cidade na aba Clima"; return; }
+        if (WeatherModule.Last is not { } w) { _temp.Text = "—"; _condition.Text = L.T("Escolha a cidade na aba Clima"); return; }
         (_temp.Text, _condition.Text, _place.Text) = w;
     }
 }

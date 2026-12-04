@@ -61,6 +61,9 @@ static class Settings
     /// <summary>Personagem ao lado da ilha compacta: "" (nenhum, o padrão), "Bolinha" ou "Gato".</summary>
     public static string Pet { get => Get("Pet", ""); set => Set("Pet", value); }
 
+    /// <summary>Idioma dos textos (L.Available): "pt" (padrão) ou "en"; vale ao reabrir a ilha.</summary>
+    public static string Language { get => Get("Language", "pt"); set => Set("Language", value); }
+
     /// <summary>Hemisfério sul? Pela latitude da cidade do clima; sem cidade, sul (português do Brasil).</summary>
     public static bool Southern => Get("WeatherPlace", "").Split('|') is [var lat, ..] && double.TryParse(lat, System.Globalization.CultureInfo.InvariantCulture, out var l) ? l < 0 : true;
 

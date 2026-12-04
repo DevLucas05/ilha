@@ -251,7 +251,7 @@ static class CoreAudio
             if (sessions.GetSession(i, out var session) != 0) continue;
             session.GetState(out int state);
             if (state == 2) continue;
-            yield return (session.IsSystemSoundsSession() == 0 ? "Sons do sistema" : ProcessName(session), (ISimpleAudioVolume)session);
+            yield return (session.IsSystemSoundsSession() == 0 ? L.T("Sons do sistema") : ProcessName(session), (ISimpleAudioVolume)session);
         }
     }
 
@@ -263,7 +263,7 @@ static class CoreAudio
             string name = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName;
             return name.Length > 0 ? char.ToUpper(name[0]) + name[1..] : name;
         }
-        catch (ArgumentException) { return "Programa encerrado"; }
+        catch (ArgumentException) { return L.T("Programa encerrado"); }
     }
 
     /// <summary>AUDIO_VOLUME_NOTIFICATION_DATA sem o array de canais do fim.</summary>
