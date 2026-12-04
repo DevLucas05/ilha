@@ -42,6 +42,8 @@ sealed class ShelfModule : IIslandModule
     public ShelfModule()
     {
         _empty.Text = L.T("Solte arquivos aqui para guardar e arrastar depois");
+        _empty.TextWrapping = TextWrapping.Wrap;   // em inglês a frase passa da largura da ilha
+        _empty.TextTrimming = TextTrimming.None;
         _status.TextWrapping = TextWrapping.Wrap;
         _status.TextTrimming = TextTrimming.None;
         _status.Margin = new Thickness(0, 6, 0, 0);
