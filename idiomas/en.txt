@@ -352,3 +352,6 @@ O WebView2 do Windows não abriu: {0}	Windows' WebView2 didn't open: {0}
 Brilho	Glow
 Um brilho na cor de destaque respira dentro da ilha, cresce com o som e segue o mouse	A glow in the accent color breathes inside the island, grows with sound and follows the mouse
 Longo demais para conferir aqui: use o terminal	Too long to check here: use the terminal
+Não deu para salvar as notas agora: {0}	Couldn't save the notes right now: {0}
+Não deu para ler as notas agora (outro programa está com o arquivo). Tento de novo ao abrir esta aba.	Couldn't read the notes right now (another program has the file open). I'll try again when you open this tab.
+Não deu para ler este bilhete agora; feche e abra o widget de novo.	Couldn't read this note right now; close and reopen the widget.

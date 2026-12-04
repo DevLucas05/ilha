@@ -25,9 +25,14 @@ sealed class NoteWidget : Grid
         _file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", $"bilhete-{id}.txt");
         _text.Foreground = _text.CaretBrush = Ui.Text;
         System.Windows.Automation.AutomationProperties.SetName(_text, L.T("Bilhete"));
+        var hint = new TextBlock { Text = L.T("Escreva aqui…"), Foreground = Ui.Dim, FontSize = 14, IsHitTestVisible = false, TextWrapping = TextWrapping.Wrap };
         try { if (File.Exists(_file)) _text.Text = File.ReadAllText(_file); }
-        catch (IOException) { }
-        var hint = new TextBlock { Text = L.T("Escreva aqui…"), Foreground = Ui.Dim, FontSize = 14, IsHitTestVisible = false };
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Sem ler o bilhete, digitar gravaria por cima do que está lá: fica só leitura até abrir de novo.
+            _text.IsReadOnly = true;
+            hint.Text = L.T("Não deu para ler este bilhete agora; feche e abra o widget de novo.");
+        }
         hint.Visibility = _text.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         // Salva um segundo depois da última tecla: nada se perde, e o disco não é gravado a cada letra.
         _text.TextChanged += (_, _) =>
@@ -37,8 +42,12 @@ sealed class NoteWidget : Grid
             _save.Start();
         };
         _save.Tick += (_, _) => { _save.Stop(); Save(); };
-        // Fechando (trocar de conjunto, fechar o app) antes do segundo de espera: grava o que faltava.
-        Unloaded += (_, _) => { if (!_save.IsEnabled) return; _save.Stop(); Save(); };
+        // Fechando antes do segundo de espera grava o que faltava. Sair do app e encerrar a sessão não descarregam o
+        // widget (sem Unloaded), por isso também ouve Exit e SessionEnding enquanto está aberto.
+        void Flush(object? sender, EventArgs e) { if (!_save.IsEnabled) return; _save.Stop(); Save(); }
+        Application.Current.Exit += Flush;
+        Application.Current.SessionEnding += Flush;
+        Unloaded += (s, e) => { Flush(s, e); Application.Current.Exit -= Flush; Application.Current.SessionEnding -= Flush; };
         Children.Add(hint);
         Children.Add(_text);
     }

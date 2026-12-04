@@ -14,7 +14,9 @@ sealed class NotesModule : IIslandModule
 {
     static readonly string File = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "notas.txt");
 
-    readonly List<string> _notes = Load();
+    List<string> _notes = [];
+    bool _loaded;   // notas.txt lido; antes disso nada é gravado
+    string _problem = "";
     readonly StackPanel _list = new();
     readonly TextBox _input = new();
     readonly TextBlock _placeholder = Ui.Label(13, Ui.Dim);
@@ -43,28 +45,47 @@ sealed class NotesModule : IIslandModule
         var field = new Border { Background = Ui.Track, CornerRadius = new CornerRadius(10), Child = new Grid { Children = { _input, _placeholder } } };
         var scroll = new ScrollViewer { MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _list, Margin = new Thickness(0, 0, 0, 8) };
         ExpandedView = new StackPanel { Children = { scroll, field } };
+        ExpandedView.IsVisibleChanged += (_, _) => { if (!_loaded && ExpandedView.IsVisible && TryLoad()) Rebuild(); };
+        TryLoad();
         Rebuild();
     }
 
-    static List<string> Load()
+    // Sem conseguir ler notas.txt (antivírus ou backup com o arquivo aberto) nada é gravado: gravar a lista vazia por
+    // cima apagaria as notas que estão lá. Tenta de novo ao abrir a aba e ao adicionar.
+    bool TryLoad()
     {
-        try { return System.IO.File.Exists(File) ? System.IO.File.ReadAllLines(File).Where(l => l.Length > 0).ToList() : []; }
-        catch (IOException) { return []; }
+        if (_loaded) return true;
+        try
+        {
+            _notes = System.IO.File.Exists(File) ? System.IO.File.ReadAllLines(File).Where(l => l.Length > 0).ToList() : [];
+            _loaded = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return _loaded;
     }
 
     // Grava num arquivo temporário e troca: uma queda no meio não perde as notas que já existiam.
     void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(File)!);
-        var temp = File + ".tmp";
-        System.IO.File.WriteAllLines(temp, _notes);
-        System.IO.File.Move(temp, File, overwrite: true);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(File)!);
+            var temp = File + ".tmp";
+            System.IO.File.WriteAllLines(temp, _notes);
+            System.IO.File.Move(temp, File, overwrite: true);
+            _problem = "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _problem = L.F("Não deu para salvar as notas agora: {0}", ex.Message);   // ficam na tela; a próxima mudança tenta de novo
+        }
     }
 
     void Add()
     {
         var text = string.Join(' ', _input.Text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)).Trim();
         if (text.Length == 0) return;
+        if (!TryLoad()) { Rebuild(); return; }   // a nota fica no campo
         _notes.Insert(0, text);
         _input.Clear();
         Save();
@@ -84,7 +105,10 @@ sealed class NotesModule : IIslandModule
             DockPanel.SetDock(remove, Dock.Right);
             _list.Children.Add(new DockPanel { Margin = new Thickness(2, 0, 0, 6), Children = { remove, text } });
         }
-        if (_notes.Count == 0) _list.Children.Add(new TextBlock { Text = L.T("Nenhuma nota ainda."), Foreground = Ui.Dim, FontSize = 12, Margin = new Thickness(2, 0, 0, 0) });
+        string message = !_loaded ? L.T("Não deu para ler as notas agora (outro programa está com o arquivo). Tento de novo ao abrir esta aba.")
+            : _problem.Length > 0 ? _problem : _notes.Count == 0 ? L.T("Nenhuma nota ainda.") : "";
+        if (message.Length > 0)
+            _list.Children.Add(new TextBlock { Text = message, Foreground = Ui.Dim, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 0) });
         Changed?.Invoke();
     }
 }
