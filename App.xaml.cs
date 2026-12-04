@@ -57,11 +57,13 @@ public partial class App : Application
             return;
         }
         // Teste visual: a ilha fica fora das capturas de tela (vidro), então desenha a si mesma num PNG e fecha.
-        // Ilha.exe --render saida.png [--page Claude]; ignora a trava de instância única.
+        // Ilha.exe --render saida.png [--page Claude] [--play a.mp3 b.mp3 (no mudo, até o fim)]; ignora a trava de instância única.
         if (Array.IndexOf(e.Args, "--render") is var r and >= 0)
         {
-            int p = Array.IndexOf(e.Args, "--page");
-            var test = new IslandWindow(Modules());
+            int p = Array.IndexOf(e.Args, "--page"), play = Array.IndexOf(e.Args, "--play");
+            var modules = Modules();
+            if (play >= 0) _ = modules.OfType<PlayerModule>().Single().Play(e.Args[(play + 1)..], muted: true);
+            var test = new IslandWindow(modules);
             test.Show();
             test.RenderToFile(e.Args[r + 1], p >= 0 ? e.Args[p + 1] : null);
             return;
@@ -101,7 +103,7 @@ public partial class App : Application
     static IIslandModule[] Modules() =>
     [
         new ClaudePermissionModule(), new MusicModule(), new ClaudeModule(), new TimerModule(), new DownloadsModule(), new MicCameraModule(), new BluetoothModule(),
-        new SystemModule(), new VolumeModule(), new KeyboardModule(), new AgentModule(), new ControlsModule(), new MixerModule(), new QuickActionsModule(), new ClipboardModule(), new ShelfModule(), new DockModule(), new NotificationsModule(), new WeatherModule(), new NotesModule(), new AppearanceModule(), new ClockModule(),
+        new SystemModule(), new VolumeModule(), new KeyboardModule(), new AgentModule(), new ControlsModule(), new MixerModule(), new QuickActionsModule(), new ClipboardModule(), new ShelfModule(), new DockModule(), new NotificationsModule(), new PlayerModule(), new WeatherModule(), new NotesModule(), new AppearanceModule(), new ClockModule(),
     ];
 
     Forms.ContextMenuStrip TrayMenu(IslandWindow island)

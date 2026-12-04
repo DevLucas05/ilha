@@ -124,6 +124,56 @@ static class Native
         finally { Marshal.FreeCoTaskMem(path); }
     }
 
+    // ---- capa embutida numa música, pelo leitor de propriedades do Windows (MP3, M4A, FLAC, WMA). Não pela miniatura:
+    // com "Sempre mostrar ícones, nunca miniaturas" ligado no Explorador, a miniatura vem sempre como ícone.
+
+    [StructLayout(LayoutKind.Sequential)] struct PropKey { public Guid Fmt; public int Pid; }
+    [StructLayout(LayoutKind.Sequential)] struct PropVariant { public ushort Vt, R1, R2, R3; public IntPtr P, P2; }
+
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropertyStore
+    {
+        void GetCount(out uint count);
+        void GetAt(uint index, out PropKey key);
+        void GetValue(ref PropKey key, out PropVariant value);
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    static extern void SHGetPropertyStoreFromParsingName(string path, IntPtr bc, int flags, ref Guid iid, out IPropertyStore store);
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant value);
+
+    /// <summary>Os bytes da capa (JPEG ou PNG) guardada nas tags da música; null se não tiver ou não der para ler.</summary>
+    public static byte[]? EmbeddedCover(string path)
+    {
+        IPropertyStore store;
+        var iid = typeof(IPropertyStore).GUID;
+        try { SHGetPropertyStoreFromParsingName(path, IntPtr.Zero, 0 /* GPS_DEFAULT */, ref iid, out store); }
+        catch (COMException) { return null; }   // tipo de arquivo sem leitor de propriedades
+        var key = new PropKey { Fmt = new Guid("F29F85E0-4FF9-1068-AB91-08002B27B3D9"), Pid = 27 };   // PKEY_ThumbnailStream
+        var value = default(PropVariant);
+        try
+        {
+            store.GetValue(ref key, out value);
+            if (value.Vt != 0x42 /* VT_STREAM */) return null;
+            var stream = (System.Runtime.InteropServices.ComTypes.IStream)Marshal.GetObjectForIUnknown(value.P);
+            using var all = new System.IO.MemoryStream();
+            var buffer = new byte[65536];
+            var read = Marshal.AllocHGlobal(4);
+            try
+            {
+                for (int n; ; all.Write(buffer, 0, n))
+                {
+                    stream.Read(buffer, buffer.Length, read);
+                    if ((n = Marshal.ReadInt32(read)) == 0) break;
+                }
+            }
+            finally { Marshal.FreeHGlobal(read); }
+            return all.ToArray();
+        }
+        catch (COMException) { return null; }
+        finally { PropVariantClear(ref value); Marshal.ReleaseComObject(store); }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct WinRect { public int Left, Top, Right, Bottom; }
 

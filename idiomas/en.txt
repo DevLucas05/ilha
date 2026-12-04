@@ -339,3 +339,10 @@ sólido (escolhido na Aparência)	solid (chosen in Appearance)
 vidro	glass
 Você é o assistente da Ilha, uma ilha no topo da tela do Windows do usuário. Responda em português do Brasil, curto e direto: a resposta aparece num espaço pequeno, então evite tabelas e títulos. Pesquise na web quando a pergunta depender de informação atual.	You are the assistant of Ilha, an island at the top of the user's Windows screen. Answer in English, short and direct: the answer appears in a small space, so avoid tables and headings. Search the web when the question depends on current information.
 Mudar o idioma para {0} (reabre a ilha)	Switch the language to {0} (reopens the island)
+Músicas do computador	Music on this PC
+Abrir músicas…	Open music…
+Parar	Stop
+Músicas	Music
+Nenhum desses arquivos toca no Windows.	None of these files play in Windows.
+Não deu para tocar: {0}	Couldn't play: {0}
+Tocam no player do Windows; capa e controles ficam na aba Início.	They play in the Windows player; cover and controls are on the Home tab.
