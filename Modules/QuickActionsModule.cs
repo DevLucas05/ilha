@@ -39,7 +39,7 @@ sealed class QuickActionsModule : IIslandModule
 
     static QuickActionsModule()
     {
-        Debug.Assert(IsWebLink("https://exemplo.com/a?b=1") && !IsWebLink("file:///C:/Windows/system32/cmd.exe") && !IsWebLink("javascript:alert(1)"));
+        Debug.Assert(WebLink(" https://exemplo.com/a b ") == "https://exemplo.com/a%20b" && WebLink("file:///C:/Windows/system32/cmd.exe") == null && WebLink("javascript:alert(1)") == null);
     }
 
     public QuickActionsModule()
@@ -173,7 +173,7 @@ sealed class QuickActionsModule : IIslandModule
         var text = Capture.DecodeQr(area);
         if (text == null) { Notify(QrGlyph, L.T("Nenhum QR nessa área: pegue o código inteiro")); return; }
         bool copied = TryCopy(() => Clipboard.SetText(text));
-        Notify(QrGlyph, copied ? L.F("QR copiado: {0}", OneLine(text)) : "QR: " + OneLine(text), target: IsWebLink(text) ? text : null, copied: copied);
+        Notify(QrGlyph, copied ? L.F("QR copiado: {0}", OneLine(text)) : "QR: " + OneLine(text), target: WebLink(text), copied: copied);
     }
 
     async Task PickColor()
@@ -198,9 +198,10 @@ sealed class QuickActionsModule : IIslandModule
         catch (ExternalException) { return false; }
     }
 
-    // Fronteira de confiança: o texto de um QR qualquer só vira link clicável se for http(s).
-    static bool IsWebLink(string text) =>
-        Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    // Fronteira de confiança: o texto de um QR qualquer só vira link clicável se for http(s), e o que abre é o endereço
+    // já interpretado (AbsoluteUri escapa espaços e aspas, que iriam crus para a linha de comando do navegador).
+    static string? WebLink(string text) =>
+        Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) ? uri.AbsoluteUri : null;
 
     void Notify(string? glyph, string text, string? target = null, Color? color = null, bool copied = false)
     {
@@ -229,7 +230,7 @@ sealed class QuickActionsModule : IIslandModule
     {
         if (_target == null) return;
         // Só o arquivo que a própria ilha salvou, ou um link http(s) já conferido.
-        if (!File.Exists(_target) && !IsWebLink(_target)) return;
+        if (!File.Exists(_target) && WebLink(_target) == null) return;
         if (!Ui.Open(_target)) Notify(ErrorGlyph, L.T("Nenhum programa abre isso no Windows"));
     }
 }
