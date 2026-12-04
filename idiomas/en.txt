@@ -85,9 +85,6 @@ Suspender	Sleep
 Reiniciar	Restart
 Confirmar?	Confirm?
 Não perturbe até {0:HH:mm}	Do not disturb until {0:HH:mm}
-Muta o microfone do Discord no Windows	Mutes Discord's microphone in Windows
-Microfone do Discord	Discord microphone
-Ilha — chamada do Discord	Ilha — Discord call
 Da barra de tarefas; mais pelo alfinete da Prateleira	From the taskbar; add more with the Shelf pin
 Botão direito tira do dock	Right-click to remove from the dock
 Concluído: {0}	Done: {0}

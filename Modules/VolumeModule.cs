@@ -226,19 +226,6 @@ static class CoreAudio
         return Sessions(device).GroupBy(s => s.Name).Select(g => new AppAudio(g.Key, g.Select(s => s.Volume).ToList())).OrderBy(a => a.Name).ToList();
     }
 
-    /// <summary>Sessões de microfone de um programa em todos os dispositivos de captura ativos (a chamada do Discord).</summary>
-    public static AppAudio? CaptureApp(string process)
-    {
-        var devices = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-        if (devices.EnumAudioEndpoints(1 /* eCapture */, 1 /* ATIVO */, out var all) != 0) return null;
-        all.GetCount(out uint count);
-        var found = new List<ISimpleAudioVolume>();
-        for (uint i = 0; i < count; i++)
-            if (all.Item(i, out var device) == 0)
-                found.AddRange(Sessions(device).Where(s => s.Name.Equals(process, StringComparison.OrdinalIgnoreCase)).Select(s => s.Volume));
-        return found.Count > 0 ? new AppAudio(process, found) : null;
-    }
-
     // Sessões vivas de um dispositivo, com o nome do programa (expiradas ficam de fora).
     static IEnumerable<(string Name, ISimpleAudioVolume Volume)> Sessions(IMMDevice device)
     {

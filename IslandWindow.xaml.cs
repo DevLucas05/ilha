@@ -109,7 +109,7 @@ public partial class IslandWindow : Window
         ((Grid)Island.Child).Children.Insert(0, _handleBar);   // a alça, por baixo do conteúdo
         ((Grid)Island.Child).Children.Insert(0, _aura);
         ((Grid)Island.Child).Children.Insert(0, _seasons);   // atrás de tudo
-        ((Grid)Content).Children.Add(_pet);   // fora do entalhe, à esquerda (a pílula do Discord fica à direita)
+        ((Grid)Content).Children.Add(_pet);   // fora do entalhe, à esquerda
         _auraTick.Tick += (_, _) => AuraFrame();
         WireFileDrop();
         UpdateStatus();

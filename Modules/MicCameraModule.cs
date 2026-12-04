@@ -88,8 +88,8 @@ sealed class MicCameraModule : IIslandModule
         Changed?.Invoke();
     }
 
-    /// <summary>Programas usando "microphone" ou "webcam" agora (a mini-ilha do Discord também pergunta).</summary>
-    internal static List<string> InUse(string capability)
+    /// <summary>Programas usando "microphone" ou "webcam" agora.</summary>
+    static List<string> InUse(string capability)
     {
         var apps = new List<string>();
         using var root = Registry.CurrentUser.OpenSubKey(Store + capability);
