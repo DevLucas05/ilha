@@ -9,7 +9,8 @@ namespace Ilha;
 /// Copia, em 1/4 da resolução, a área da tela atrás da janela: o fundo do vidro. A janela precisa estar fora das
 /// capturas (WDA_EXCLUDEFROMCAPTURE), senão ela copiaria a si mesma.
 /// A cópia roda numa thread própria: cada uma espera ~7 ms pelo compositor do Windows (DWM), qualquer que seja o
-/// tamanho, e na thread da interface isso travava a ilha. Ritmo: ~16 por segundo com a tela mudando, 5 logo depois,
+/// tamanho, e na thread da interface isso travava a ilha. Ritmo: 10 por segundo com a tela mudando (cada imagem nova é
+/// um quadro da janela inteira; o desfoque esconde o resto), 30 com a janela sendo arrastada, 5 logo depois de parar e
 /// 1 por segundo com ela parada; Wake() copia na hora (outra janela na frente).
 /// </summary>
 sealed class ScreenBackdrop
@@ -52,12 +53,16 @@ sealed class ScreenBackdrop
     void Loop()
     {
         int unchanged = 0;
+        bool moved = false;
+        var last = Native.WindowRect(_hwnd);
         while (true)
         {
-            int wait = !_active ? Timeout.Infinite : unchanged == 0 ? 60 : unchanged < 10 ? 200 : 1000;
+            int wait = !_active ? Timeout.Infinite : moved ? 33 : unchanged == 0 ? 100 : unchanged < 10 ? 200 : 1000;
             _wake.WaitOne(wait);
             if (!_active) continue;
             var r = Native.WindowRect(_hwnd);
+            moved = r.Left != last.Left || r.Top != last.Top || r.Right != last.Right;   // arrastando: o fundo acompanha a 30 por segundo
+            last = r;
             if (Capture(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top)) { unchanged = 0; _changed(); }
             else unchanged++;
         }

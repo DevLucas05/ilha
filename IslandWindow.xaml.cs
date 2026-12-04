@@ -64,8 +64,7 @@ public partial class IslandWindow : Window
     bool _open, _locked;
     readonly DispatcherTimer _fullscreenWatch = new() { Interval = TimeSpan.FromSeconds(1) };
     ScreenBackdrop? _backdrop;   // null sem vidro (transparência do Windows desligada)
-    // Publica a cópia da tela e acerta a película; só roda enquanto há o que fazer (KickGlass liga).
-    readonly DispatcherTimer _glassTick = new() { Interval = TimeSpan.FromMilliseconds(60) };
+    bool _glassRunning;   // publicando a cópia da tela e acertando a película no relógio dos quadros (KickGlass liga)
 
     public IslandWindow(IReadOnlyList<IIslandModule> modules)
     {
@@ -438,7 +437,6 @@ public partial class IslandWindow : Window
             Island.Background = _tint;
             _backdrop = new ScreenBackdrop(hwnd, () => Dispatcher.InvokeAsync(KickGlass));
             WatchLightGraphics();
-            _glassTick.Tick += (_, _) => RefreshGlass();
             IsVisibleChanged += (_, _) => KickGlass();
             // Outra janela veio para a frente: a tela atrás da ilha provavelmente mudou, então copia na hora.
             _foregroundHook = (_, _, _, _, _, _, _) => _backdrop.Wake();
@@ -1013,20 +1011,33 @@ public partial class IslandWindow : Window
 
     Native.WinEventProc? _foregroundHook;   // campo: o delegate precisa viver enquanto o gancho existir
 
-    /// <summary>Algo mudou para o vidro (imagem nova, aberta/fechada, modo, visibilidade): o timer volta a rodar.</summary>
+    /// <summary>
+    /// Algo mudou para o vidro (imagem nova, aberta/fechada, modo, visibilidade): volta a publicar. No relógio dos
+    /// quadros (Frames), no mesmo passo do brilho: num timer próprio, cada imagem nova virava um quadro a mais.
+    /// </summary>
     void KickGlass()
     {
-        if (_backdrop != null && !_glassTick.IsEnabled) _glassTick.Start();
+        if (_backdrop == null || _glassRunning) return;
+        _glassRunning = true;
+        Frames.Run(_backdrop, _ => RefreshGlass(), GlassEvery);
+    }
+
+    static readonly TimeSpan GlassEvery = TimeSpan.FromMilliseconds(100);
+
+    void StopGlass()
+    {
+        _glassRunning = false;
+        Frames.Stop(_backdrop!);
     }
 
     void RefreshGlass()
     {
         var backdrop = _backdrop!;
-        // Escondida em tela cheia, foto, gráficos leves ou fundo sólido: a thread da cópia dorme e o timer para.
+        // Escondida em tela cheia, foto, gráficos leves ou fundo sólido: a thread da cópia dorme e a publicação para.
         if (!IsVisible || _photo != null || _lightGraphics || _solidBackground)
         {
             backdrop.Active = false;
-            _glassTick.Stop();
+            StopGlass();
             Brush plain = _photo ?? _solid;
             if (IsVisible && Island.Background != plain) { Island.Background = plain; Backdrop.Source = null; }
             return;
@@ -1053,7 +1064,7 @@ public partial class IslandWindow : Window
         var c = _solid.Color;
         _tint.Color = Color.FromArgb((byte)(255 * _tintAlpha), c.R, c.G, c.B);
         // Imagem publicada e película no lugar: para até a próxima imagem ou mudança (KickGlass).
-        if (!fresh && Math.Abs(target - _tintAlpha) < 0.004) _glassTick.Stop();
+        if (!fresh && Math.Abs(target - _tintAlpha) < 0.004) StopGlass();
     }
 
     readonly SolidColorBrush _tint = new(Color.FromArgb(0x66, 0, 0, 0)), _solid = new(Colors.Black);
