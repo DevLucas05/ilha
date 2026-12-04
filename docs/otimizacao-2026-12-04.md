@@ -61,19 +61,24 @@ medições feitas do mesmo jeito.
 
 ## Pré-compilação (ReadyToRun)
 
-Ligada no `Ilha.csproj` (`PublishReadyToRun`, com `RuntimeIdentifier` win-x64 e ainda dependente do .NET instalado).
-Pré-compila a ilha e os pacotes (ZXing, WebView2). Medido com 5 aberturas de cada (a primeira descartada):
+Ligada no `Ilha.csproj` a pedido do usuário (`PublishReadyToRun`, com `RuntimeIdentifier` win-x64 e ainda dependente
+do .NET instalado). Pré-compila a ilha e os pacotes (ZXing, WebView2). Medido com 5 aberturas de cada (a primeira
+descartada), apagando as DLLs da pasta instalada antes de cada publish:
 
 | | Sem | Com |
 |---|---|---|
-| Pronta para uso (primeira ociosidade da interface) | 374 ms | 346 ms |
-| CPU nos primeiros 15 s | 2,69 s (mediana 2,56) | 2,47 s (mediana 2,44) |
-| Memória privada aos 60 s | 89 MB | 87 MB |
+| Pronta para uso (primeira ociosidade da interface) | 390 ms | 397 ms |
+| CPU nos primeiros 15 s | 2,60 s | 2,69 s |
+| Memória privada aos 60 s | 84 MB | 90 MB |
 
-O ganho é pequeno porque a maior parte da abertura não é JIT do código da ilha (WPF, placa de vídeo, APIs do Windows).
-Também pré-compilar a projeção das APIs do Windows (`Microsoft.Windows.SDK.NET`, que o publish pula por vir como
-"runtime pack") foi testado e descartado: o arquivo vai de 24 para 55 MB, a memória sobe e a abertura a frio, a do login,
-levou 860 ms.
+Sem diferença mensurável: a variação entre uma abertura e outra (±0,4 s de CPU) é maior que o efeito, porque a abertura
+não é dominada pelo JIT do código da ilha (WPF, placa de vídeo, APIs do Windows, a primeira leitura de cada módulo).
+A primeira tabela desta seção (346 contra 374 ms) estava errada: o publish só copia arquivo mais novo que o de destino, e a
+projeção do Windows pré-compilada de um teste anterior tinha ficado na pasta nas duas séries.
+
+Pré-compilar também a projeção das APIs do Windows (`Microsoft.Windows.SDK.NET`, que o publish pula por vir como
+"runtime pack") foi testado e descartado: o arquivo vai de 24 para 55 MB, a memória sobe e a primeira abertura depois
+do publish levou 860 ms.
 
 ## Esquisitices do Windows encontradas
 
