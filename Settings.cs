@@ -49,6 +49,9 @@ static class Settings
     /// <summary>Aura: a borda da ilha acende com o som que está tocando (ligada por padrão).</summary>
     public static bool Aura { get => Get("Aura", 1) == 1; set => Set("Aura", value ? 1 : 0); }
 
+    /// <summary>Brilho: um núcleo de luz na cor de destaque respira dentro da ilha (ligado por padrão).</summary>
+    public static bool Glow { get => Get("Glow", 1) == 1; set => Set("Glow", value ? 1 : 0); }
+
     /// <summary>Estações animadas dentro da ilha compacta (ligadas por padrão).</summary>
     public static bool Seasons { get => Get("Seasons", 1) == 1; set => Set("Seasons", value ? 1 : 0); }
 
@@ -67,7 +70,7 @@ static class Settings
     /// <summary>Hemisfério sul? Pela latitude da cidade do clima; sem cidade, sul (português do Brasil).</summary>
     public static bool Southern => Get("WeatherPlace", "").Split('|') is [var lat, ..] && double.TryParse(lat, System.Globalization.CultureInfo.InvariantCulture, out var l) ? l < 0 : true;
 
-    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating", "Aura", "Seasons", "Pet", "Liquid", "BackgroundImage"];
+    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating", "Aura", "Glow", "Seasons", "Pet", "Liquid", "BackgroundImage"];
 
     public static void ResetAppearance()
     {

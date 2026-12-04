@@ -14,7 +14,7 @@ sealed class AppearanceModule : IIslandModule
     static readonly (string Name, string Family)[] Fonts =
         [(L.T("Padrão"), "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
-    readonly Button _glass, _solid, _photo, _followWindows, _always, _notch, _floating, _aura, _seasons, _liquid;
+    readonly Button _glass, _solid, _photo, _followWindows, _always, _notch, _floating, _aura, _glow, _seasons, _liquid;
     readonly List<(Button Button, string Family)> _fonts = [];
     readonly List<(Button Button, string Kind)> _pets = [];
     readonly List<(Border Frame, int Text, int Accent, int Back)> _themes = [];
@@ -96,9 +96,11 @@ sealed class AppearanceModule : IIslandModule
         _aura.ToolTip = L.T("A borda da ilha acende com o som que está tocando");
         _seasons = Chip(L.T("Estações"), () => Settings.Seasons = !Settings.Seasons);
         _seasons.ToolTip = L.T("Partículas da estação do ano dentro da ilha compacta");
-        _liquid = Chip(L.T("Física líquida"), () => Settings.Liquid = !Settings.Liquid);
+        _glow = Chip(L.T("Brilho"), () => Settings.Glow = !Settings.Glow);
+        _glow.ToolTip = L.T("Um brilho na cor de destaque respira dentro da ilha, cresce com o som e segue o mouse");
+        _liquid = Chip(L.T("Física"), () => Settings.Liquid = !Settings.Liquid);   // curto: os 4 efeitos cabem numa linha
         _liquid.ToolTip = L.T("A ilha estica ao ser arrastada e balança ao parar");
-        AddRow(L.T("Efeitos"), new WrapPanel { Children = { _aura, _seasons, _liquid } });
+        AddRow(L.T("Efeitos"), new WrapPanel { Children = { _aura, _glow, _seasons, _liquid } });
 
         var pets = new WrapPanel();
         foreach (var (name, value) in new[] { (L.T("Nenhum"), ""), (L.T("Bolinha"), "Bolinha"), (L.T("Gato"), "Gato") })
@@ -159,6 +161,7 @@ sealed class AppearanceModule : IIslandModule
         Light(_notch, !Settings.Floating);
         Light(_floating, Settings.Floating);
         Light(_aura, Settings.Aura);
+        Light(_glow, Settings.Glow);
         Light(_seasons, Settings.Seasons);
         Light(_liquid, Settings.Liquid);
         Light(_followWindows, !Settings.AlwaysAnimate);

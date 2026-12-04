@@ -108,7 +108,9 @@ public partial class IslandWindow : Window
         _deferred.Tick += (_, _) => { _deferred.Stop(); OnModuleChanged(); };
         ((Grid)Island.Child).Children.Insert(0, _handleBar);   // a alça, por baixo do conteúdo
         ((Grid)Island.Child).Children.Insert(0, _aura);
-        ((Grid)Island.Child).Children.Insert(0, _seasons);   // atrás de tudo
+        ((Grid)Island.Child).Children.Insert(0, _seasons);
+        ((Grid)Island.Child).Children.Insert(0, _glow);   // atrás de tudo
+        _glow.Background = _glowLight;
         ((Grid)Content).Children.Add(_pet);   // fora do entalhe, à esquerda
         _auraTick.Tick += (_, _) => AuraFrame();
         WireFileDrop();
@@ -385,14 +387,16 @@ public partial class IslandWindow : Window
         // Flutuante: solta do topo, borda de brilho em volta toda; entalhe: colado, sem borda em cima.
         _floating = Settings.Floating;
         _auraOn = Settings.Aura;
+        _glowOn = Settings.Glow;
         _seasonsOn = Settings.Seasons;
         UpdateSeasons();
         _pet.Kind = Settings.Pet;
         _petOn = Settings.Pet != "";
         _liquidOn = Settings.Liquid;
         _pet.Margin = new Thickness(0, (_floating ? FloatGap : 0) + (CompactH - PetLayer.H) / 2, CompactW + 2 * 8 + PetLayer.W, 0);
-        if (_auraOn || _petOn) _auraTick.Start(); else _auraTick.Stop();
+        if (_auraOn || _petOn || _glowOn) _auraTick.Start(); else _auraTick.Stop();
         if (!_auraOn) _aura.Opacity = 0;
+        if (!_glowOn) _glow.Opacity = 0;
         if (_tabButtons.Count > 0) ApplyTabs();
         Island.Margin = new Thickness(0, _floating ? FloatGap : 0, 0, 0);
         Island.BorderThickness = _floating ? new Thickness(1) : new Thickness(1, 0, 1, 1);
@@ -741,7 +745,49 @@ public partial class IslandWindow : Window
         _auraLevel = peak > _auraLevel ? peak : _auraLevel * 0.86;   // sobe na hora, desce devagar
         double target = !_auraOn || Tucked || !IsVisible ? 0 : Math.Min(1, _auraLevel * 1.5);
         if (Math.Abs(_aura.Opacity - target) > 0.01) _aura.Opacity = target;
+        GlowFrame(Math.Min(1, _auraLevel * 1.5));
         if (_petOn && IsVisible) { var c = Forms.Cursor.Position; _pet.Frame(_auraLevel, new Point(c.X, c.Y), Native.IdleMilliseconds(), Ui.Motion); }
+    }
+
+    // Brilho (Aparência), à moda do "aura" (Core Glow) e do "Glow" do 21st.dev: um núcleo de luz em gradiente radial,
+    // a cor de destaque clareada no meio e pura em volta, subindo do pé da ilha. Respira devagar, passeia de um lado
+    // ao outro, cresce com o som e, com a ilha aberta, vai atrás do mouse. Dentro da forma da ilha (os mesmos cantos):
+    // brilho por fora bloquearia cliques. Raio em pixels, baixo na aberta, para não lavar o texto.
+    readonly Border _glow = new() { IsHitTestVisible = false, Opacity = 0 };
+    readonly RadialGradientBrush _glowLight = new() { MappingMode = BrushMappingMode.Absolute };
+    readonly System.Diagnostics.Stopwatch _glowClock = System.Diagnostics.Stopwatch.StartNew();
+    Color _glowColor;
+    double _glowX = 0.5;
+    long _glowFrames;
+    bool _glowOn;
+
+    void GlowFrame(double level)
+    {
+        if (!_glowOn || Tucked || !IsVisible) { if (_glow.Opacity != 0) _glow.Opacity = 0; return; }
+        var accent = ((SolidColorBrush)Ui.Accent).Color;
+        if (accent != _glowColor) { _glowColor = accent; _glowLight.GradientStops = GlowStops(accent); }
+        // Parado, sem som e fechada: 15 quadros por segundo bastam para respirar devagar.
+        if (Ui.Motion && ++_glowFrames % 2 == 1 && level < 0.02 && !_open) return;
+        double t = Ui.Motion ? _glowClock.Elapsed.TotalSeconds : 0, breathe = 0.5 + 0.5 * Math.Sin(t * 2 * Math.PI / 4.5);
+        double x = 0.5 + 0.12 * Math.Sin(t * 2 * Math.PI / 9);
+        if (_open && Island.IsMouseOver) x = Math.Clamp(Mouse.GetPosition(Island).X / Math.Max(1, Island.ActualWidth), 0.1, 0.9);
+        _glowX = Ui.Motion ? _glowX + (x - _glowX) * 0.15 : 0.5;
+        double w = Island.ActualWidth, h = Island.ActualHeight, reach = Math.Min(h, 110) * (0.9 + 0.15 * breathe + 0.3 * level);
+        _glowLight.Center = _glowLight.GradientOrigin = new Point(Math.Round(_glowX * w, 1), Math.Round(h + 6, 1));
+        _glowLight.RadiusX = Math.Round(w * (0.42 + 0.06 * breathe + 0.12 * level), 1);
+        _glowLight.RadiusY = Math.Round(reach, 1);
+        _glow.Opacity = Math.Round(Math.Min(1, (_open ? 0.5 : 0.7) + 0.25 * breathe + 0.3 * level), 2);
+    }
+
+    static GradientStopCollection GlowStops(Color c)
+    {
+        static byte Light(byte v) => (byte)(v + (255 - v) * 0.4);
+        return
+        [
+            new GradientStop(Color.FromArgb(0xA0, Light(c.R), Light(c.G), Light(c.B)), 0),
+            new GradientStop(Color.FromArgb(0x50, c.R, c.G, c.B), 0.45),
+            new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1),
+        ];
     }
 
     // Personagem (Aparência): sentado à esquerda da compacta; aberta ou em alça, some junto com o conteúdo da compacta.
@@ -913,7 +959,7 @@ public partial class IslandWindow : Window
         Island.Height = Lerp(Lerp(CompactH, _openH, p), HandleH, t);
         double r = Lerp(Lerp(_floating ? CompactH / 2 : CompactR, OpenR, p), HandleH / 2, t);
         double x = (BaseWidth - Island.Width) / 2;
-        Island.CornerRadius = _aura.CornerRadius = _floating ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
+        Island.CornerRadius = _aura.CornerRadius = _glow.CornerRadius = _floating ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
         Glass.Clip = _floating
             ? new RectangleGeometry(new Rect(x, FloatGap, Island.Width, Island.Height), r, r)
             : NotchShape(x, Island.Width, Island.Height, r);

@@ -38,7 +38,7 @@ Animações	Animations
 A borda da ilha acende com o som que está tocando	The island's edge lights up with whatever is playing
 Estações	Seasons
 Partículas da estação do ano dentro da ilha compacta	Seasonal particles inside the compact island
-Física líquida	Liquid physics
+Física	Physics
 A ilha estica ao ser arrastada e balança ao parar	The island stretches when dragged and wobbles when it stops
 Efeitos	Effects
 Nenhum	None
@@ -349,3 +349,5 @@ Tocam no player do Windows; capa e controles ficam na aba Início.	They play in 
 Sites de música	Music sites
 Abre numa janela; minimizar continua tocando, fechar para	Opens in a window; minimizing keeps playing, closing stops
 O WebView2 do Windows não abriu: {0}	Windows' WebView2 didn't open: {0}
+Brilho	Glow
+Um brilho na cor de destaque respira dentro da ilha, cresce com o som e segue o mouse	A glow in the accent color breathes inside the island, grows with sound and follows the mouse
