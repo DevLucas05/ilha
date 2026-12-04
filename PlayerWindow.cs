@@ -104,7 +104,17 @@ sealed class PlayerWindow : Window
         }
         var core = _web.CoreWebView2;
         await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge);   // antes da primeira página
-        core.DocumentTitleChanged += (_, _) => Title = L.T("Ilha — player") + " · " + core.DocumentTitle;
+        // O título mostra o site de verdade (o endereço), não só o que a página diz ser: o login é feito aqui.
+        void ShowSite() => Title = $"{L.T("Ilha — player")} · {(Uri.TryCreate(core.Source, UriKind.Absolute, out var at) ? at.Host : "")} · {core.DocumentTitle}";
+        core.DocumentTitleChanged += (_, _) => ShowSite();
+        core.SourceChanged += (_, _) => ShowSite();
+        // Janela nova (popup, window.open): abre aqui mesmo, sem uma janela sem barra de endereço; o que não for
+        // http(s) não abre.
+        core.NewWindowRequested += (_, e) =>
+        {
+            e.Handled = true;
+            if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var target) && target.Scheme is "https" or "http") core.Navigate(target.AbsoluteUri);
+        };
         core.WebMessageReceived += (_, e) => Publish(e.WebMessageAsJson);
     }
 
@@ -122,9 +132,13 @@ sealed class PlayerWindow : Window
     // O que a página mandou vira a entrada do controle de mídia (é de lá que a aba Início lê).
     void Publish(string json)
     {
-        PageState page;
-        try { page = JsonSerializer.Deserialize<PageState>(json)!; }
-        catch (JsonException) { return; }
+        // A página é de fora: qualquer site pode mandar qualquer coisa. Errado ou absurdo, é ignorado.
+        PageState? page;
+        try { page = JsonSerializer.Deserialize<PageState>(json); }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException) { return; }
+        if (page is null || page.title is null || page.artist is null || page.album is null || page.art is null || page.state is null) return;
+        if (!double.IsFinite(page.duration) || !double.IsFinite(page.position)) return;
+        page = page with { duration = Math.Clamp(page.duration, 0, 86_400), position = Math.Clamp(page.position, 0, 86_400) };
         var smtc = _controls.SystemMediaTransportControls;
         smtc.PlaybackStatus = page.state switch { "playing" => MediaPlaybackStatus.Playing, "paused" => MediaPlaybackStatus.Paused, _ => MediaPlaybackStatus.Closed };
         smtc.IsNextEnabled = page.next;
