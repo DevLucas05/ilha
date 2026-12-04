@@ -155,11 +155,23 @@ static class CoreAudio
         [PreserveSig] int GetPeakValue(out float peak);
     }
 
+    // Um enumerador só para DefaultMeter e Apps (o mixer chama a cada 2 s, o player a cada 1 s), criado e usado na thread da UI.
+    static IMMDeviceEnumerator? _devices;
+
+    // Saída padrão (eRender, eMultimedia). Falhou (sem saída, serviço de áudio reiniciando): a próxima chamada cria outro enumerador.
+    static bool DefaultDevice(out IMMDevice device)
+    {
+        System.Diagnostics.Debug.Assert(Application.Current?.Dispatcher.CheckAccess() ?? true, "CoreAudio fora da thread da UI");
+        _devices ??= (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        if (_devices.GetDefaultAudioEndpoint(0, 1, out device) == 0) return true;
+        _devices = null;
+        return false;
+    }
+
     /// <summary>Medidor de pico da saída padrão; null sem saída de áudio.</summary>
     public static IAudioMeterInformation? DefaultMeter()
     {
-        var devices = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-        if (devices.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return null;
+        if (!DefaultDevice(out var device)) return null;
         var iid = typeof(IAudioMeterInformation).GUID;
         return device.Activate(ref iid, 1, IntPtr.Zero, out var meter) == 0 ? (IAudioMeterInformation)meter : null;
     }
@@ -221,8 +233,7 @@ static class CoreAudio
     /// <summary>Programas com som na saída padrão, agrupados por processo; sessões expiradas ficam de fora.</summary>
     public static List<AppAudio> Apps()
     {
-        var devices = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-        if (devices.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return [];
+        if (!DefaultDevice(out var device)) return [];
         return Sessions(device).GroupBy(s => s.Name).Select(g => new AppAudio(g.Key, g.Select(s => s.Volume).ToList())).OrderBy(a => a.Name).ToList();
     }
 

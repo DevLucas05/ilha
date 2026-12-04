@@ -389,11 +389,13 @@ public partial class IslandWindow : Window
         ApplyOpenness();
         _openDelay.Interval = TimeSpan.FromMilliseconds(Math.Max(1, Settings.OpenDelayMs));
         _closeDelay.Interval = TimeSpan.FromMilliseconds(Settings.CloseDelayMs);
-        double s = Settings.ScalePercent / 100.0, center = Left + Width / 2;
+        double s = _scale = Settings.ScalePercent / 100.0, center = Left + Width / 2;
         ((FrameworkElement)Content).LayoutTransform = s == 1 ? Transform.Identity : new ScaleTransform(s, s);
         (Width, Height) = (BaseWidth * s, BaseHeight * s);
         Left = center - Width / 2;
     }
+
+    double _scale = 1;   // Settings.ScalePercent / 100, guardado aqui: o deslize lê a cada quadro e o Settings vai ao registro
 
     // Cursor da tela inteira (GetCursorPos) em DIPs: a posição do evento é relativa à janela, que se move junto.
     Point CursorDip()
@@ -892,7 +894,7 @@ public partial class IslandWindow : Window
         double dt = Math.Min(50, now - _lastFrame);
         _lastFrame = now;
         _velocity *= Math.Exp(-dt / 110);   // perde ~63% da velocidade a cada 110 ms
-        double islandW = Island.ActualWidth * Settings.ScalePercent / 100.0;
+        double islandW = Island.ActualWidth * _scale;
         double minLeft = SystemParameters.VirtualScreenLeft - (Width - islandW) / 2;
         double maxLeft = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - (Width + islandW) / 2;
         double minTop = ScreenTopDip(), maxTop = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Island.ActualHeight;
