@@ -134,8 +134,8 @@ sealed class MusicModule : IIslandModule
         ExpandedView = new StackPanel { Visibility = Visibility.Collapsed, Children = { head, bar, times, buttons, _volumeRow, _lyricsView, _players } };
 
         _tick.Tick += (_, _) => UpdateProgress();
-        ExpandedView.IsVisibleChanged += (_, _) => { if (ExpandedView.IsVisible) RefreshPlayerVolume(); };
-        CompactView.IsVisibleChanged += (_, _) => AnimateWave(_playing);
+        ExpandedView.IsVisibleChanged += (_, _) => { if (ExpandedView.IsVisible) RefreshPlayerVolume(); RunProgress(); };
+        CompactView.IsVisibleChanged += (_, _) => { AnimateWave(_playing); RunProgress(); };
         _ = StartAsync();
     }
 
@@ -327,7 +327,7 @@ sealed class MusicModule : IIslandModule
         _posAt = DateTimeOffset.Now;
         _playing = playing;
         _playIcon.Playing = playing;
-        _tick.IsEnabled = playing;
+        RunProgress();
         AnimateWave(playing);
         UpdateProgress();
         Changed?.Invoke();
@@ -405,6 +405,15 @@ sealed class MusicModule : IIslandModule
         string now = i >= 0 ? _lyrics[i].Line : "", next = i + 1 < _lyrics.Count ? _lyrics[i + 1].Line : "";
         if (_lyricNow.Text != now) _lyricNow.Text = now.Length > 0 ? now : "♪";
         if (_lyricNext.Text != next) _lyricNext.Text = next;
+    }
+
+    // Barra, tempos, letra (aberta) e anel do disco (compacta) andam 4 vezes por segundo, só tocando e com uma das
+    // duas vistas na tela; ao aparecer, já mostram o ponto certo.
+    void RunProgress()
+    {
+        bool on = _playing && (ExpandedView.IsVisible || CompactView.IsVisible);
+        if (on && !_tick.IsEnabled) UpdateProgress();
+        _tick.IsEnabled = on;
     }
 
     void UpdateProgress()
