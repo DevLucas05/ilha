@@ -61,9 +61,9 @@ medições feitas do mesmo jeito.
 
 ## Pré-compilação (ReadyToRun)
 
-Ligada no `Ilha.csproj` a pedido do usuário (`PublishReadyToRun`, com `RuntimeIdentifier` win-x64 e ainda dependente
-do .NET instalado). Pré-compila a ilha e os pacotes (ZXing, WebView2). Medido com 5 aberturas de cada (a primeira
-descartada), apagando as DLLs da pasta instalada antes de cada publish:
+Testada a pedido do usuário e desligada de novo por escolha dele, já que não mudou a abertura (`PublishReadyToRun`,
+com `RuntimeIdentifier` win-x64, pré-compilando a ilha e os pacotes ZXing e WebView2). Medido com 5 aberturas de cada (a
+primeira descartada), apagando as DLLs da pasta instalada antes de cada publish:
 
 | | Sem | Com |
 |---|---|---|
@@ -73,8 +73,9 @@ descartada), apagando as DLLs da pasta instalada antes de cada publish:
 
 Sem diferença mensurável: a variação entre uma abertura e outra (±0,4 s de CPU) é maior que o efeito, porque a abertura
 não é dominada pelo JIT do código da ilha (WPF, placa de vídeo, APIs do Windows, a primeira leitura de cada módulo).
-A primeira tabela desta seção (346 contra 374 ms) estava errada: o publish só copia arquivo mais novo que o de destino, e a
-projeção do Windows pré-compilada de um teste anterior tinha ficado na pasta nas duas séries.
+Uma primeira medição (346 contra 374 ms) estava errada: o publish só copia arquivo mais novo que o de destino, e a
+projeção do Windows pré-compilada de um teste anterior tinha ficado na pasta nas duas séries. Ao voltar de um publish
+pré-compilado, apague as DLLs da pasta instalada antes de publicar.
 
 Pré-compilar também a projeção das APIs do Windows (`Microsoft.Windows.SDK.NET`, que o publish pula por vir como
 "runtime pack") foi testado e descartado: o arquivo vai de 24 para 55 MB, a memória sobe e a primeira abertura depois

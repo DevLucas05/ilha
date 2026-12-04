@@ -9,12 +9,6 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>ilha.ico</ApplicationIcon>
-    <!-- Pré-compilado (ReadyToRun) no publish: o código já vai em máquina e a abertura não espera o JIT.
-         Precisa de um RID; continua dependente do .NET instalado, e a pasta do build não muda. -->
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>false</SelfContained>
-    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
-    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>
