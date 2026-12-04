@@ -19,7 +19,10 @@ sealed class ClaudeModule : IIslandModule
     static readonly TimeSpan DoneHighlight = TimeSpan.FromSeconds(30), Stale = TimeSpan.FromHours(12), CodexStale = TimeSpan.FromMinutes(10);
     static readonly Brush Waiting = Ui.Orange, Working = Ui.Blue, Done = Ui.Green;
 
-    readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(1) };
+    // O aviso da pasta traz cada mudança na hora; o timer só cobre o "terminou" que sai da compacta depois de 30 s
+    // e a limpeza de sessões velhas.
+    readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(5) };
+    readonly FileSystemWatcher _watcher;
     readonly Ellipse _compactDot = Dot();
     readonly SolidColorBrush _statusBrush = new(Colors.White);
     readonly SpinnerCheckIcon _compactStatus;
@@ -46,6 +49,15 @@ sealed class ClaudeModule : IIslandModule
         _rows.Visibility = Visibility.Collapsed;
         _poll.Tick += (_, _) => Update();
         _poll.Start();
+        Directory.CreateDirectory(Dir);
+        var ui = _poll.Dispatcher;
+        _watcher = new FileSystemWatcher(Dir, "*.txt") { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite };
+        FileSystemEventHandler changed = (_, _) => ui.InvokeAsync(Update);
+        _watcher.Created += changed;
+        _watcher.Changed += changed;
+        _watcher.Deleted += changed;
+        _watcher.Renamed += (_, _) => ui.InvokeAsync(Update);
+        _watcher.EnableRaisingEvents = true;
         Update();
     }
 
