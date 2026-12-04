@@ -18,12 +18,14 @@ sealed class ScreenBackdrop
     public const int Scale = 4;          // barato, e o desfoque esconde a perda de resolução
     const int HALFTONE = 4;              // média dos pixels ao reduzir, em vez de pular pixels
 
-    sealed class Frame { public byte[] Pixels = []; public int W, H; }
+    // Imagem e onde ela foi copiada (X, Y: pixels da tela a partir do canto da janela).
+    sealed class Frame { public byte[] Pixels = []; public int W, H, X, Y; }
 
     readonly IntPtr _hwnd;
     readonly Action _changed;
     readonly AutoResetEvent _wake = new(false);
     readonly object _swap = new();
+    (int X, int Y, int W, int H) _area;   // o que copiar, relativo à janela; W = 0: a janela inteira (sob _swap)
     Frame _back = new(), _ready = new(), _front = new();   // _back e o GDI: só a thread da cópia; _front: só a da UI
     bool _hasFrame;
     volatile bool _active;
@@ -50,6 +52,19 @@ sealed class ScreenBackdrop
     /// <summary>Copia agora, sem esperar o próximo passo do ritmo.</summary>
     public void Wake() => _wake.Set();
 
+    /// <summary>
+    /// Copia só esta área (pixels da tela, relativa ao canto da janela): a de trás da ilha, com folga para o desfoque.
+    /// O CPU de cada cópia é proporcional à área (0,94 ms a janela inteira, 0,05 ms a compacta).
+    /// </summary>
+    public void SetArea(int x, int y, int w, int h)
+    {
+        lock (_swap) _area = (x, y, w, h);
+        _wake.Set();
+    }
+
+    /// <summary>Onde a imagem publicada foi copiada (pixels da tela a partir do canto da janela).</summary>
+    public (int X, int Y) Origin => (_front.X, _front.Y);
+
     void Loop()
     {
         int unchanged = 0;
@@ -63,13 +78,16 @@ sealed class ScreenBackdrop
             var r = Native.WindowRect(_hwnd);
             moved = r.Left != last.Left || r.Top != last.Top || r.Right != last.Right;   // arrastando: o fundo acompanha a 30 por segundo
             last = r;
-            if (Capture(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top)) { unchanged = 0; _changed(); }
+            (int X, int Y, int W, int H) a;
+            lock (_swap) a = _area;
+            if (a.W <= 0) a = (0, 0, r.Right - r.Left, r.Bottom - r.Top);
+            if (Capture(r.Left + a.X, r.Top + a.Y, a.W, a.H, a.X, a.Y)) { unchanged = 0; _changed(); }
             else unchanged++;
         }
     }
 
     // Copia a área (pixels físicos da tela) para _ready. false se nada mudou desde a última cópia.
-    bool Capture(int x, int y, int width, int height)
+    bool Capture(int x, int y, int width, int height, int originX, int originY)
     {
         int w = Math.Max(1, width / Scale), h = Math.Max(1, height / Scale);
         if (w != _w || h != _h) Allocate(w, h);
@@ -78,11 +96,13 @@ sealed class ScreenBackdrop
         finally { Native.ReleaseDC(IntPtr.Zero, screen); }
         GdiFlush();
         if (_back.Pixels.Length != w * h * 4) _back.Pixels = new byte[w * h * 4];
-        (_back.W, _back.H) = (w, h);
+        (_back.W, _back.H, _back.X, _back.Y) = (w, h, originX, originY);
         Marshal.Copy(_bits, _back.Pixels, 0, _back.Pixels.Length);
         // Fundo parado (o caso comum no topo da tela): não redesenha a janela transparente à toa.
         var hash = new HashCode();
         hash.AddBytes(_back.Pixels);
+        hash.Add(originX);
+        hash.Add(originY);
         int now = hash.ToHashCode();
         if (now == _lastHash) return false;
         _lastHash = now;

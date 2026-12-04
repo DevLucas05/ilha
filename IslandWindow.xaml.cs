@@ -393,6 +393,7 @@ public partial class IslandWindow : Window
         ((FrameworkElement)Content).LayoutTransform = s == 1 ? Transform.Identity : new ScaleTransform(s, s);
         (Width, Height) = (BaseWidth * s, BaseHeight * s);
         Left = center - Width / 2;
+        UpdateGlassArea();   // com a escala nova
     }
 
     double _scale = 1;   // Settings.ScalePercent / 100, guardado aqui: o deslize lê a cada quadro e o Settings vai ao registro
@@ -405,7 +406,7 @@ public partial class IslandWindow : Window
     }
 
     DpiScale _dpi = new(1, 1);   // guardado: o cursor pede 30 vezes por segundo
-    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { base.OnDpiChanged(oldDpi, newDpi); _dpi = newDpi; }
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { base.OnDpiChanged(oldDpi, newDpi); _dpi = newDpi; UpdateGlassArea(); }
 
     // O WPF manda MouseLeave falso quando a ilha muda de tamanho sob o cursor parado (e IsMouseOver
     // fica errado até o próximo movimento): a posição real do cursor decide.
@@ -436,6 +437,7 @@ public partial class IslandWindow : Window
         {
             Island.Background = _tint;
             _backdrop = new ScreenBackdrop(hwnd, () => Dispatcher.InvokeAsync(KickGlass));
+            UpdateGlassArea();
             WatchLightGraphics();
             IsVisibleChanged += (_, _) => KickGlass();
             // Outra janela veio para a frente: a tela atrás da ilha provavelmente mudou, então copia na hora.
@@ -973,6 +975,29 @@ public partial class IslandWindow : Window
         OpenContent.Visibility = OpenContent.Opacity > 0 ? Visibility.Visible : Visibility.Hidden;
         // O mesmo com a compacta (aberta ou em alça): o disco da música e o arco do Claude param de girar escondidos.
         CompactContent.Visibility = CompactContent.Opacity > 0 ? Visibility.Visible : Visibility.Hidden;
+        UpdateGlassArea();
+    }
+
+    // O vidro copia só a tela atrás da ilha, com folga para o desfoque e a mola da abertura: a área aberta assim que
+    // ela começa a abrir, a compacta (que cobre a alça) só quando termina de fechar, senão a parte que ainda está
+    // encolhendo ficaria sem vidro.
+    (int X, int Y, int W, int H) _glassArea;
+
+    void UpdateGlassArea()
+    {
+        if (_backdrop == null) return;
+        const double Margin = 24;
+        bool open = _open || Openness > 0.001;
+        double w = (open ? OpenW : CompactW) + 2 * Margin;
+        double h = (_floating ? FloatGap : 0) + (open ? _openH : CompactH) + Margin;
+        double x = Math.Max(0, (BaseWidth - w) / 2);
+        w = Math.Min(w, BaseWidth);
+        h = Math.Min(h, BaseHeight);
+        double kx = _scale * _dpi.DpiScaleX, ky = _scale * _dpi.DpiScaleY;   // DIP do conteúdo -> pixels da tela
+        var area = ((int)(x * kx), 0, (int)Math.Ceiling(w * kx), (int)Math.Ceiling(h * ky));
+        if (area == _glassArea) return;
+        _glassArea = area;
+        _backdrop.SetArea(area.Item1, area.Item2, area.Item3, area.Item4);
     }
 
     static double Lerp(double a, double b, double t) => a + (b - a) * t;
@@ -1048,6 +1073,15 @@ public partial class IslandWindow : Window
         // Voltando do fundo sólido a imagem pode estar desligada, então confere sempre.
         if (Backdrop.Source != backdrop.Bitmap) Backdrop.Source = backdrop.Bitmap;
         if (backdrop.Bitmap == null) return;   // a primeira cópia ainda não chegou
+        var (ox, oy) = backdrop.Origin;   // onde a imagem foi copiada, em pixels a partir do canto da janela
+        double kx = _scale * _dpi.DpiScaleX, ky = _scale * _dpi.DpiScaleY;
+        if (fresh)
+        {
+            // No lugar e no tamanho da área copiada: abrindo ou fechando, a imagem velha não estica até chegar a nova.
+            Backdrop.Margin = new Thickness(ox / kx, oy / ky, 0, 0);
+            Backdrop.Width = backdrop.Bitmap.PixelWidth * ScreenBackdrop.Scale / kx;
+            Backdrop.Height = backdrop.Bitmap.PixelHeight * ScreenBackdrop.Scale / ky;
+        }
         var r = Native.WindowRect(_hwnd);
 
         // Película adaptativa, como o vidro do iPhone: fundo claro atrás da ilha pede película mais escura
@@ -1056,7 +1090,7 @@ public partial class IslandWindow : Window
         var tl = Island.PointToScreen(new Point(0, 0));
         var br = Island.PointToScreen(new Point(Island.ActualWidth, Island.ActualHeight));
         const int k = ScreenBackdrop.Scale;
-        double light = backdrop.Luminance((int)(tl.X - r.Left) / k, (int)(tl.Y - r.Top) / k, (int)(br.X - tl.X) / k, (int)(br.Y - tl.Y) / k);
+        double light = backdrop.Luminance((int)(tl.X - r.Left - ox) / k, (int)(tl.Y - r.Top - oy) / k, (int)(br.X - tl.X) / k, (int)(br.Y - tl.Y) / k);
         if (Ui.IsLight(_solid.Color)) light = 1 - light;
         double target = 0.42 + 0.45 * light;
         _tintAlpha += (target - _tintAlpha) * 0.35;

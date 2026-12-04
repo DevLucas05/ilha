@@ -33,7 +33,8 @@
         <!-- Vidro, camada 1: a tela atrás da janela, desfocada, recortada no formato da ilha (Clip em ApplyOpenness).
              O recorte fica no Grid de fora para cortar depois do desfoque, senão a borda vaza borrada. -->
         <Grid x:Name="Glass" IsHitTestVisible="False">
-            <Image x:Name="Backdrop" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality">
+            <Image x:Name="Backdrop" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"
+                   HorizontalAlignment="Left" VerticalAlignment="Top">
                 <Image.Effect>
                     <BlurEffect Radius="12" KernelType="Gaussian" RenderingBias="Performance"/>
                 </Image.Effect>
