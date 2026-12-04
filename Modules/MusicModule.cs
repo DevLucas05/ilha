@@ -134,6 +134,7 @@ sealed class MusicModule : IIslandModule
         ExpandedView = new StackPanel { Visibility = Visibility.Collapsed, Children = { head, bar, times, buttons, _volumeRow, _lyricsView, _players } };
 
         _tick.Tick += (_, _) => UpdateProgress();
+        ExpandedView.IsVisibleChanged += (_, _) => { if (ExpandedView.IsVisible) RefreshPlayerVolume(); };
         _ = StartAsync();
     }
 
@@ -158,7 +159,9 @@ sealed class MusicModule : IIslandModule
     // Sempre pelos objetos de GetSessions(): ela devolve o mesmo objeto por sessão; GetCurrentSession() não.
     void Pick()
     {
-        RefreshPlayerVolume();   // a cada 1 s: o volume do player pode mudar por fora (mixer, o próprio app)
+        // A cada 1 s com a música aberta na tela: o volume do player pode mudar por fora (mixer, o próprio app).
+        // Fechada, não: cada leitura pergunta ao serviço de áudio por todas as sessões.
+        if (ExpandedView.IsVisible) RefreshPlayerVolume();
         Session? pick;
         try
         {

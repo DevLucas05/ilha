@@ -11,7 +11,8 @@ sealed class SystemModule : IIslandModule
 {
     readonly TextBlock _cpu = Ui.Label(12, Ui.Dim), _gpu = Ui.Label(12, Ui.Dim), _ram = Ui.Label(12, Ui.Dim);
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
-    readonly GpuCounter? _gpuCounter = GpuCounter.TryOpen();
+    GpuCounter? _gpuCounter;   // aberto na primeira vez que os números aparecem: o PDH ocupa ~8 MB
+    bool _gpuTried;
     (ulong Idle, ulong Total) _last = Native.CpuTimes();
 
     public FrameworkElement CompactView { get; } = new Grid();   // nunca vai para a ilha compacta
@@ -24,12 +25,16 @@ sealed class SystemModule : IIslandModule
     public SystemModule()
     {
         _gpu.HorizontalAlignment = HorizontalAlignment.Center;
-        _gpu.Visibility = _gpuCounter == null ? Visibility.Collapsed : Visibility.Visible;
         _ram.HorizontalAlignment = HorizontalAlignment.Right;
         ExpandedView = new Grid { Children = { _cpu, _gpu, _ram } };
         _timer.Tick += (_, _) => Update();
-        _timer.Start();
-        Update();
+        // Lê só com os números na tela: o contador de GPU do Windows soma os motores de todos os processos e pesa.
+        ExpandedView.IsVisibleChanged += (_, _) =>
+        {
+            if (!ExpandedView.IsVisible) { _timer.Stop(); return; }
+            Update();   // ao abrir: a média desde a última leitura, e depois a cada 2 s
+            _timer.Start();
+        };
     }
 
     void Update()
@@ -37,6 +42,12 @@ sealed class SystemModule : IIslandModule
         var now = Native.CpuTimes();
         _cpu.Text = $"CPU {CpuPercent(_last, now)}%";
         _last = now;
+        if (!_gpuTried)
+        {
+            _gpuTried = true;
+            _gpuCounter = GpuCounter.TryOpen();
+            _gpu.Visibility = _gpuCounter == null ? Visibility.Collapsed : Visibility.Visible;
+        }
         if (_gpuCounter?.Read() is { } gpu) _gpu.Text = $"GPU {gpu}%";
         _ram.Text = $"RAM {Native.MemoryLoad()}%";
     }

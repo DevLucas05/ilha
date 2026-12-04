@@ -30,8 +30,14 @@ sealed class MixerModule : IIslandModule
         _title.Margin = new Thickness(2, 0, 0, 4);
         ExpandedView = new StackPanel { Children = { _title, _rows } };
         _poll.Tick += (_, _) => Refresh();
-        _poll.Start();
-        Refresh();
+        // Só com a aba Controles na tela: cada leitura pergunta ao serviço de áudio por todas as sessões.
+        ExpandedView.IsVisibleChanged += (_, _) =>
+        {
+            if (!ExpandedView.IsVisible) { _poll.Stop(); return; }
+            Refresh();
+            _poll.Start();
+        };
+        Refresh();   // as linhas já existem na primeira abertura: a altura da ilha não pula
     }
 
     void Refresh()
