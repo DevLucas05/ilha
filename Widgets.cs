@@ -29,6 +29,18 @@ static class Widgets
 
     public static event Action? PausedChanged;
 
+    /// <summary>
+    /// Liga o timer de um widget: para com os widgets pausados e de vez quando o widget fecha. Sem isso, o widget
+    /// fechado continuava vivo pelo evento estático e o timer rodando para sempre. ready: só roda quando houver o quê.
+    /// </summary>
+    public static void Run(FrameworkElement widget, DispatcherTimer timer, Func<bool>? ready = null)
+    {
+        void Follow() => timer.IsEnabled = !Paused && (ready?.Invoke() ?? true);
+        PausedChanged += Follow;
+        widget.Unloaded += (_, _) => { PausedChanged -= Follow; timer.Stop(); };
+        Follow();
+    }
+
     /// <summary>Abre os widgets salvos (no início do app).</summary>
     public static void Start()
     {
@@ -243,8 +255,7 @@ sealed class ClockWidget : StackPanel
         // A data por extenso não cabe com fontes largas (Cascadia): encolhe em vez de cortar.
         Children.Add(new Viewbox { Child = _date, StretchDirection = StretchDirection.DownOnly });
         _tick.Tick += (_, _) => Update();
-        Widgets.PausedChanged += () => _tick.IsEnabled = !Widgets.Paused;
-        _tick.Start();
+        Widgets.Run(this, _tick);
         Update();
     }
 
@@ -278,8 +289,7 @@ sealed class SystemWidget : Grid
         Children.Add(_label);
         chart.SizeChanged += (_, _) => Draw(chart);
         _tick.Tick += (_, _) => { Sample(); Draw(chart); };
-        Widgets.PausedChanged += () => _tick.IsEnabled = !Widgets.Paused;
-        _tick.Start();
+        Widgets.Run(this, _tick);
     }
 
     void Sample()

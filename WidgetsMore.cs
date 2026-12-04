@@ -84,14 +84,17 @@ sealed class PhotoWidget : Grid
         _caption.Text = L.T("Procurando fotos…");
         string dir = folder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
         _next.Tick += (_, _) => Show(_index + 1);
-        Widgets.PausedChanged += () => _next.IsEnabled = !Widgets.Paused && _photos.Count > 1;
+        Widgets.Run(this, _next, () => _photos.Count > 1);
+        bool closed = false;
+        Unloaded += (_, _) => closed = true;
         // A pasta pode ser grande: varre fora da tela (até 3000 fotos).
         Task.Run(() => Scan(dir)).ContinueWith(t => Dispatcher.BeginInvoke(() =>
         {
+            if (closed) return;   // fechado durante a varredura: não liga nada
             _photos = Order(t.Result, DateTime.Today);
             if (_photos.Count == 0) { _caption.Text = L.F("Nenhuma foto em {0}", Path.GetFileName(dir)); return; }
             Show(0);
-            _next.Start();
+            _next.IsEnabled = !Widgets.Paused && _photos.Count > 1;
         }));
     }
 
@@ -161,6 +164,7 @@ sealed class WeatherWidget : StackPanel
         Children.Add(_condition);
         Children.Add(new Viewbox { Child = _place, StretchDirection = StretchDirection.DownOnly });
         WeatherModule.Updated += Show;
+        Unloaded += (_, _) => WeatherModule.Updated -= Show;   // fechado, não fica preso ao evento estático
         Show();
     }
 
