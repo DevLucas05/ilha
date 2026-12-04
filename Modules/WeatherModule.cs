@@ -52,9 +52,14 @@ sealed class WeatherModule : IIslandModule
         _city.Padding = new Thickness(8, 4, 8, 4);
         Ui.WithFont(_city);
         _city.FontSize = 12;
-        _city.Width = 160;
+        // Cresce com o nome até 240 px; o "Atualizado às" ao lado encolhe com reticências.
+        _city.MinWidth = 160;
+        _city.MaxWidth = 240;
         _city.HorizontalAlignment = HorizontalAlignment.Right;
-        _city.Text = _where?.Name ?? "";
+        _city.Text = City(_where?.Name);
+        _city.ToolTip = _where?.Name;
+        Grid.SetColumn(_city, 1);
+        _place.Margin = new Thickness(0, 0, 8, 0);
         _city.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; _ = SearchCityAsync(_city.Text); } };
         _temp.Margin = new Thickness(0, 0, 12, 0);
         _advice.Margin = new Thickness(0, 6, 0, 0);
@@ -63,12 +68,16 @@ sealed class WeatherModule : IIslandModule
         _details.TextTrimming = TextTrimming.None;
         DockPanel.SetDock(_temp, Dock.Left);
         var now = new DockPanel { Children = { _temp, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _condition, _details } } } };
-        ExpandedView = new StackPanel { Children = { new Grid { Children = { _place, _city } }, now, _advice, _hours } };
+        var header = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { _place, _city } };
+        ExpandedView = new StackPanel { Children = { header, now, _advice, _hours } };
         _place.Text = _where == null ? L.T("Digite sua cidade e aperte Enter") : "";
         _refresh.Tick += (_, _) => _ = UpdateAsync();
         _refresh.Start();
         _ = UpdateAsync();
     }
+
+    // No campo, só a cidade: com o estado ("São João de Meriti, Rio de Janeiro") o nome não cabia.
+    static string City(string? name) => name?.Split(", ")[0] ?? "";
 
     static (double, double, string)? Load() =>
         Settings.WeatherPlace.Split('|') is [var lat, var lon, var name]
@@ -88,7 +97,8 @@ sealed class WeatherModule : IIslandModule
             if (first.TryGetProperty("admin1", out var state)) name += ", " + state.GetString();
             _where = (first.GetProperty("latitude").GetDouble(), first.GetProperty("longitude").GetDouble(), name);
             Settings.WeatherPlace = string.Create(CultureInfo.InvariantCulture, $"{_where.Value.Lat}|{_where.Value.Lon}|{name}");
-            _city.Text = name;
+            _city.Text = City(name);
+            _city.ToolTip = name;
             Keyboard.ClearFocus();
             await UpdateAsync();
         }
