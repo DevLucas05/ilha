@@ -19,7 +19,7 @@ namespace Ilha;
 static class Widgets
 {
     public static readonly string[] Kinds = ["Relógio", "Sistema", "Notas", "Fotos", "Clima"];
-    const string Key = @"Software\Ilha\Widgets";
+    const string Key = Settings.Key + @"\Widgets";
     static readonly List<WidgetWindow> Open = [];
     static readonly DispatcherTimer Watch = new() { Interval = TimeSpan.FromSeconds(2) };
     static bool _locked;
@@ -113,7 +113,7 @@ static class Widgets
 
     // ---- conjuntos salvos (Configurações): cópias de HKCU\Software\Ilha\Widgets com um nome, em WidgetSets\<nome>.
 
-    const string SetsKey = @"Software\Ilha\WidgetSets";
+    const string SetsKey = Settings.Key + @"\WidgetSets";
 
     public static string[] Sets()
     {

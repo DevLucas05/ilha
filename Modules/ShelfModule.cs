@@ -19,7 +19,7 @@ namespace Ilha;
 /// </summary>
 sealed class ShelfModule : IIslandModule
 {
-    static readonly string ListFile = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "prateleira.txt");
+    static readonly string ListFile = System.IO.Path.Combine(App.DataFolder, "prateleira.txt");
     static readonly string[] Images = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp"];
 
     readonly List<string> _items = [];
@@ -154,7 +154,7 @@ sealed class ShelfModule : IIslandModule
         {
             string zip = await Task.Run(() =>
             {
-                foreach (var dir in new[] { System.IO.Path.GetDirectoryName(items[0].TrimEnd('\\')), Native.KnownFolder("374DE290-123F-4565-9164-39C4925E467B") })
+                foreach (var dir in new[] { System.IO.Path.GetDirectoryName(items[0].TrimEnd('\\')), Native.DownloadsFolder() })
                 {
                     if (dir == null) continue;
                     string target = System.IO.Path.Combine(dir, name);

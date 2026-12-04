@@ -16,7 +16,6 @@ sealed class ControlsModule : IIslandModule
 {
     const string ToastsKey = @"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
     const string ToastsValue = "NOC_GLOBAL_SETTING_TOASTS_ENABLED";
-    const string IlhaKey = @"Software\Ilha";
     // Caminho inteiro: pelo nome, o Windows procuraria antes na pasta da ilha (que o usuário pode escrever).
     static readonly string Shutdown = System.IO.Path.Combine(Environment.SystemDirectory, "shutdown.exe");
 
@@ -138,7 +137,7 @@ sealed class ControlsModule : IIslandModule
     {
         using (var toasts = Registry.CurrentUser.CreateSubKey(ToastsKey)) toasts.SetValue(ToastsValue, 0);
         var until = DateTime.Now + length;
-        using (var ilha = Registry.CurrentUser.CreateSubKey(IlhaKey)) ilha.SetValue("DndUntil", until.ToBinary(), RegistryValueKind.QWord);
+        using (var ilha = Registry.CurrentUser.CreateSubKey(Settings.Key)) ilha.SetValue("DndUntil", until.ToBinary(), RegistryValueKind.QWord);
         ArmDnd(until);
     }
 
@@ -157,7 +156,7 @@ sealed class ControlsModule : IIslandModule
     {
         _dndEnd.Stop();
         using (var toasts = Registry.CurrentUser.CreateSubKey(ToastsKey)) toasts.SetValue(ToastsValue, 1);
-        using (var ilha = Registry.CurrentUser.CreateSubKey(IlhaKey)) ilha.DeleteValue("DndUntil", throwOnMissingValue: false);
+        using (var ilha = Registry.CurrentUser.CreateSubKey(Settings.Key)) ilha.DeleteValue("DndUntil", throwOnMissingValue: false);
         _dndLabel.Text = L.T("Não perturbe");
         _dndChoices.Visibility = Visibility.Visible;
         _dndOff.Visibility = Visibility.Collapsed;
@@ -167,7 +166,7 @@ sealed class ControlsModule : IIslandModule
     // A ilha caiu ou o PC desligou no meio: ainda no prazo, continua; passou, devolve os avisos.
     void RecoverDnd()
     {
-        using var ilha = Registry.CurrentUser.OpenSubKey(IlhaKey);
+        using var ilha = Registry.CurrentUser.OpenSubKey(Settings.Key);
         if (ilha?.GetValue("DndUntil") is not long binary) { _dndOff.Visibility = Visibility.Collapsed; return; }
         var until = DateTime.FromBinary(binary);
         if (until > DateTime.Now) ArmDnd(until);

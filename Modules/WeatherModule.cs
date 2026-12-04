@@ -17,7 +17,6 @@ namespace Ilha;
 /// </summary>
 sealed class WeatherModule : IIslandModule
 {
-    const string SettingsKey = @"Software\Ilha";
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMinutes(15) };
@@ -74,7 +73,7 @@ sealed class WeatherModule : IIslandModule
 
     static (double, double, string)? Load()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(SettingsKey);
+        using var key = Registry.CurrentUser.OpenSubKey(Settings.Key);
         return key?.GetValue("WeatherPlace") is string s && s.Split('|') is [var lat, var lon, var name]
             && double.TryParse(lat, CultureInfo.InvariantCulture, out var la) && double.TryParse(lon, CultureInfo.InvariantCulture, out var lo)
             ? (la, lo, name) : null;
@@ -92,7 +91,7 @@ sealed class WeatherModule : IIslandModule
             string name = first.GetProperty("name").GetString() ?? city;
             if (first.TryGetProperty("admin1", out var state)) name += ", " + state.GetString();
             _where = (first.GetProperty("latitude").GetDouble(), first.GetProperty("longitude").GetDouble(), name);
-            using (var key = Registry.CurrentUser.CreateSubKey(SettingsKey))
+            using (var key = Registry.CurrentUser.CreateSubKey(Settings.Key))
                 key.SetValue("WeatherPlace", string.Create(CultureInfo.InvariantCulture, $"{_where.Value.Lat}|{_where.Value.Lon}|{name}"));
             _city.Text = name;
             Keyboard.ClearFocus();

@@ -8,6 +8,9 @@ public partial class App : Application
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
+    /// <summary>%LOCALAPPDATA%\Ilha: notas, favoritas, prateleira, dock, sessões do Claude, login do player, último erro.</summary>
+    public static readonly string DataFolder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha");
+
     /// <summary>Fecha e abre a ilha de novo (trocar o idioma); a nova espera esta soltar a trava de instância única.</summary>
     public static void Restart()
     {

@@ -14,7 +14,7 @@ sealed class DownloadsModule : IIslandModule
 {
     static readonly string[] Partial = [".crdownload", ".part", ".download"];
 
-    readonly string? _folder = DownloadsFolder();
+    readonly string? _folder = Native.DownloadsFolder();
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly DispatcherTimer _doneHighlight = new() { Interval = TimeSpan.FromSeconds(5) };
     readonly Dictionary<string, (long Size, double Speed)> _active = [];
@@ -97,6 +97,4 @@ sealed class DownloadsModule : IIslandModule
         _rows.Visibility = _active.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Changed?.Invoke();
     }
-
-    static string? DownloadsFolder() => Native.KnownFolder("374DE290-123F-4565-9164-39C4925E467B");   // FOLDERID_Downloads
 }

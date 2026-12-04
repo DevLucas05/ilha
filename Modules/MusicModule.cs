@@ -42,8 +42,7 @@ sealed class MusicModule : IIslandModule
     readonly DockPanel _volumeRow;
     CoreAudio.AppAudio? _playerAudio;
     // Favoritas (♥) num arquivo, "Artista — Título" por linha; player escolhido em vez do automático.
-    static readonly string FavoritesFile = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "favoritas.txt");
+    static readonly string FavoritesFile = System.IO.Path.Combine(App.DataFolder, "favoritas.txt");
     readonly HeartIcon _heartIcon = new(22, Ui.Text.Color);
     readonly Button _heart;
     readonly WrapPanel _players = new() { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };

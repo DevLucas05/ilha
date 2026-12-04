@@ -12,7 +12,7 @@ namespace Ilha;
 /// </summary>
 sealed class NotesModule : IIslandModule
 {
-    static readonly string File = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "notas.txt");
+    static readonly string File = Path.Combine(App.DataFolder, "notas.txt");
 
     List<string> _notes = [];
     bool _loaded;   // notas.txt lido; antes disso nada é gravado

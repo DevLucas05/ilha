@@ -14,7 +14,7 @@ namespace Ilha;
 /// </summary>
 static class Diagnostics
 {
-    public static readonly string CrashFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "ultimo-erro.txt");
+    public static readonly string CrashFile = Path.Combine(App.DataFolder, "ultimo-erro.txt");
 
     /// <summary>A última abertura caiu com erro há pouco: ilha sem vidro desta vez.</summary>
     public static bool SafeMode { get; } = File.Exists(CrashFile) && DateTime.Now - File.GetLastWriteTime(CrashFile) < TimeSpan.FromMinutes(10);
@@ -53,12 +53,21 @@ static class Diagnostics
         list.Add(Nvidia.Available ? (true, L.T("NVIDIA App: atalhos de gravação lidos")) : (null, L.T("NVIDIA App não encontrada (a gravação fica de fora)")));
         int hooks = ClaudeHooks();
         list.Add(hooks >= 6 ? (true, L.F("Claude Code: {0} hooks da Ilha no settings.json", hooks)) : (hooks > 0 ? false : null, hooks > 0 ? L.F("Claude Code: só {0} de 6 hooks da Ilha", hooks) : L.T("Claude Code: hooks da Ilha não instalados")));
-        using (var speech = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy"))
-            list.Add(speech?.GetValue("HasAccepted") is 1 ? (true, L.T("Ditado do Windows ligado")) : (null, L.T("Ditado do Windows desligado (Privacidade e segurança › Fala)")));
+        list.Add(DictationOn ? (true, L.T("Ditado do Windows ligado")) : (null, L.T("Ditado do Windows desligado (Privacidade e segurança › Fala)")));
         list.Add(File.Exists(CrashFile)
             ? (false, L.F(SafeMode ? "Último erro: {0} (modo leve agora)" : "Último erro: {0}", string.Join(" — ", File.ReadLines(CrashFile).Take(2))))
             : (true, L.T("Nenhum erro registrado")));
         return list;
+    }
+
+    /// <summary>Ditado do Windows (Win+H) ligado: depende do "Reconhecimento de fala online" (privacidade do usuário).</summary>
+    public static bool DictationOn
+    {
+        get
+        {
+            using var speech = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy");
+            return speech?.GetValue("HasAccepted") is 1;
+        }
     }
 
     static int ClaudeHooks()

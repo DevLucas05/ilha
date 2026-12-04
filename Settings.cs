@@ -6,7 +6,8 @@ namespace Ilha;
 /// <summary>Configurações da tela de Configurações, em HKCU\Software\Ilha. Changed avisa a ilha para aplicar na hora.</summary>
 static class Settings
 {
-    const string Key = @"Software\Ilha";
+    /// <summary>Chave da ilha no registro (HKCU): configurações, posição, clima, Não perturbe, widgets.</summary>
+    public const string Key = @"Software\Ilha";
 
     public static event Action? Changed;
 

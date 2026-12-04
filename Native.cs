@@ -124,6 +124,9 @@ static class Native
         finally { Marshal.FreeCoTaskMem(path); }
     }
 
+    /// <summary>Pasta Downloads do usuário (FOLDERID_Downloads); null se não houver.</summary>
+    public static string? DownloadsFolder() => KnownFolder("374DE290-123F-4565-9164-39C4925E467B");
+
     // ---- capa embutida numa música, pelo leitor de propriedades do Windows (MP3, M4A, FLAC, WMA). Não pela miniatura:
     // com "Sempre mostrar ícones, nunca miniaturas" ligado no Explorador, a miniatura vem sempre como ícone.
 

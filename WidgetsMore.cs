@@ -22,7 +22,7 @@ sealed class NoteWidget : Grid
 
     public NoteWidget(string id)
     {
-        _file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", $"bilhete-{id}.txt");
+        _file = Path.Combine(App.DataFolder, $"bilhete-{id}.txt");
         _text.Foreground = _text.CaretBrush = Ui.Text;
         System.Windows.Automation.AutomationProperties.SetName(_text, L.T("Bilhete"));
         var hint = new TextBlock { Text = L.T("Escreva aqui…"), Foreground = Ui.Dim, FontSize = 14, IsHitTestVisible = false, TextWrapping = TextWrapping.Wrap };

@@ -22,8 +22,7 @@ namespace Ilha;
 /// </summary>
 sealed class AgentModule : IIslandModule
 {
-    static readonly string Dir = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "agent");
+    static readonly string Dir = System.IO.Path.Combine(App.DataFolder, "agent");
 
     const string SystemPrompt =
         "Você é o assistente da Ilha, uma ilha no topo da tela do Windows do usuário. Responda em português do Brasil, " +
@@ -144,8 +143,7 @@ sealed class AgentModule : IIslandModule
         Application.Current.Windows.OfType<IslandWindow>().FirstOrDefault()?.TakeKeyboard();
         _input.Focus();
         Keyboard.Focus(_input);
-        using var speech = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy");
-        SetStatus(speech?.GetValue("HasAccepted") is 1 ? null
+        SetStatus(Diagnostics.DictationOn ? null
             : L.T("Para falar, ligue o ditado do Windows: Configurações › Privacidade e segurança › Fala › Reconhecimento de fala online"));
         _input.Dispatcher.BeginInvoke(() => Native.SendChord(0x5B /* Win */, 0x48 /* H */), System.Windows.Threading.DispatcherPriority.Input);
     }

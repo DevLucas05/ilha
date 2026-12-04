@@ -20,7 +20,7 @@ namespace Ilha;
 /// </summary>
 sealed class PlayerWindow : Window
 {
-    static readonly string DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "player");
+    static readonly string DataFolder = Path.Combine(App.DataFolder, "player");
     static PlayerWindow? _current;   // uma janela só: outro site troca o da janela aberta
 
     // Roda em cada página antes do site. Só na página principal; mensagens da página são só texto para mostrar.

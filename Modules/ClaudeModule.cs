@@ -15,8 +15,7 @@ namespace Ilha;
 /// </summary>
 sealed class ClaudeModule : IIslandModule
 {
-    static readonly string Dir = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "claude");
+    static readonly string Dir = System.IO.Path.Combine(App.DataFolder, "claude");
     static readonly TimeSpan DoneHighlight = TimeSpan.FromSeconds(30), Stale = TimeSpan.FromHours(12), CodexStale = TimeSpan.FromMinutes(10);
     static readonly Brush Waiting = Ui.Orange, Working = Ui.Blue, Done = Ui.Green;
 

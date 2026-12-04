@@ -15,7 +15,7 @@ sealed class DockModule : IIslandModule
 {
     static readonly string Pinned = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
-    static readonly string ExtraFile = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ilha", "dock.txt");
+    static readonly string ExtraFile = System.IO.Path.Combine(App.DataFolder, "dock.txt");
     static event Action? ExtrasChanged;
 
     readonly WrapPanel _grid = new();

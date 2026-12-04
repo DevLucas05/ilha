@@ -260,13 +260,12 @@ public partial class IslandWindow : Window
 
     // ---- posição: arrastar com o botão esquerdo; salva em HKCU\Software\Ilha
 
-    const string SettingsKey = @"Software\Ilha";
     Point _pressCursor, _pressWindow;
     bool _pressed, _dragging;
 
     void RestorePosition()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(SettingsKey);
+        using var key = Registry.CurrentUser.OpenSubKey(Settings.Key);
         if (key?.GetValue("Left") is int left && key.GetValue("Top") is int top && OnScreen(left + Width / 2, top))
             (Left, Top) = (left, top);
         else
@@ -294,14 +293,14 @@ public partial class IslandWindow : Window
         set
         {
             _positionLocked = value;
-            using var key = Registry.CurrentUser.CreateSubKey(SettingsKey);
+            using var key = Registry.CurrentUser.CreateSubKey(Settings.Key);
             key.SetValue("PositionLocked", value ? 1 : 0);
         }
     }
 
     static bool ReadPositionLocked()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(SettingsKey);
+        using var key = Registry.CurrentUser.OpenSubKey(Settings.Key);
         return key?.GetValue("PositionLocked") is 1;
     }
 
@@ -310,7 +309,7 @@ public partial class IslandWindow : Window
     void SavePosition()
     {
         string app = PositionOwner(Settings.ForegroundProcess());
-        using var key = Registry.CurrentUser.CreateSubKey(app.Length > 0 ? $@"{SettingsKey}\Positions\{app}" : SettingsKey);
+        using var key = Registry.CurrentUser.CreateSubKey(app.Length > 0 ? $@"{Settings.Key}\Positions\{app}" : Settings.Key);
         key.SetValue("Left", (int)Math.Round(Left));
         key.SetValue("Top", (int)Math.Round(Top));
     }
@@ -327,8 +326,8 @@ public partial class IslandWindow : Window
         string owner = PositionOwner(front);
         if (owner == _frontApp || _pressed || _inertia) return;
         _frontApp = owner;
-        using var key = Registry.CurrentUser.OpenSubKey(owner.Length > 0 ? $@"{SettingsKey}\Positions\{owner}" : SettingsKey)
-            ?? Registry.CurrentUser.OpenSubKey(SettingsKey);
+        using var key = Registry.CurrentUser.OpenSubKey(owner.Length > 0 ? $@"{Settings.Key}\Positions\{owner}" : Settings.Key)
+            ?? Registry.CurrentUser.OpenSubKey(Settings.Key);
         if (key?.GetValue("Left") is int left && key.GetValue("Top") is int top && OnScreen(left + Width / 2, top))
             (Left, Top) = (left, top);
     }
