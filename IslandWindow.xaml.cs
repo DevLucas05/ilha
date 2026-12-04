@@ -676,7 +676,8 @@ public partial class IslandWindow : Window
     // ---- ceder ao cursor (Atoll): cursor chegando rápido na ilha compacta está a caminho de outra coisa (abas,
     // barra de título); ela fica quase invisível e o clique atravessa. Parado 350 ms nela, ou no topo da tela, volta.
 
-    readonly DispatcherTimer _cursorWatch = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly DispatcherTimer _cursorWatch = new() { Interval = CursorNear };
+    static readonly TimeSpan CursorNear = TimeSpan.FromMilliseconds(33), CursorFar = TimeSpan.FromMilliseconds(100);
     readonly Queue<(long Ms, Point At)> _cursorTrail = new();
     bool _yielding;
     long _restSince;
@@ -690,6 +691,12 @@ public partial class IslandWindow : Window
         var p = CursorDip();
         long now = _clock.ElapsedMilliseconds;
         if (p != _cursorLast) { _cursorLast = p; _cursorMovedAt = Environment.TickCount64; }
+        // Longe da ilha, 10 vezes por segundo bastam para o rastro; a 150 DIP dela, 30, para ceder a tempo.
+        // Cada passo de timer custa ao WPF rearmar o timer do Windows (SetTimer/KillTimer).
+        double w = Island.ActualWidth * _scale, h = (Island.Margin.Top + Island.ActualHeight) * _scale;
+        var near = new Rect(Left + (Width - w) / 2 - 150, Top - 150, w + 300, h + 300);
+        var next = near.Contains(p) ? CursorNear : CursorFar;
+        if (_cursorWatch.Interval != next) _cursorWatch.Interval = next;
         _cursorTrail.Enqueue((now, p));
         while (_cursorTrail.Count > 1 && now - _cursorTrail.Peek().Ms > 120) _cursorTrail.Dequeue();
         if (_open || _locked || _pressed || !IsVisible || Tucked) { if (_yielding) StopYield(); return; }
