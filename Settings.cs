@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Win32;
 
@@ -68,8 +69,11 @@ static class Settings
     /// <summary>Idioma dos textos (L.Available): "pt" (padrão) ou "en"; vale ao reabrir a ilha.</summary>
     public static string Language { get => Get("Language", "pt"); set => Set("Language", value); }
 
+    /// <summary>Cidade do clima: "latitude|longitude|nome" (latitude e longitude com ponto).</summary>
+    public static string WeatherPlace { get => Get("WeatherPlace", ""); set => Set("WeatherPlace", value); }
+
     /// <summary>Hemisfério sul? Pela latitude da cidade do clima; sem cidade, sul (português do Brasil).</summary>
-    public static bool Southern => Get("WeatherPlace", "").Split('|') is [var lat, ..] && double.TryParse(lat, System.Globalization.CultureInfo.InvariantCulture, out var l) ? l < 0 : true;
+    public static bool Southern => WeatherPlace.Split('|') is [var lat, ..] && double.TryParse(lat, System.Globalization.CultureInfo.InvariantCulture, out var l) ? l < 0 : true;
 
     static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating", "Aura", "Glow", "Seasons", "Pet", "Liquid", "BackgroundImage"];
 
@@ -77,6 +81,7 @@ static class Settings
     {
         using (var key = Registry.CurrentUser.CreateSubKey(Key))
             foreach (var name in Appearance) key.DeleteValue(name, throwOnMissingValue: false);
+        Cache.Clear();
         Changed?.Invoke();
     }
 
@@ -88,15 +93,17 @@ static class Settings
         catch (ArgumentException) { return ""; }
     }
 
-    static T Get<T>(string name, T fallback)
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(Key);
-        return key?.GetValue(name) is T v ? v : fallback;
-    }
+    // Lidas do registro uma vez e guardadas: algumas são pedidas a cada segundo (esconder em apps, hemisfério,
+    // ocioso, seguir o cursor). Toda escrita passa por Set ou ResetAppearance, que esquecem o valor guardado.
+    static readonly ConcurrentDictionary<string, object?> Cache = new();
+
+    static T Get<T>(string name, T fallback) =>
+        Cache.GetOrAdd(name, static n => { using var key = Registry.CurrentUser.OpenSubKey(Key); return key?.GetValue(n); }) is T v ? v : fallback;
 
     static void Set(string name, object value)
     {
         using (var key = Registry.CurrentUser.CreateSubKey(Key)) key.SetValue(name, value);
+        Cache.TryRemove(name, out _);
         Changed?.Invoke();
     }
 }

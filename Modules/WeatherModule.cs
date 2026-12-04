@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using Microsoft.Win32;
 
 namespace Ilha;
 
@@ -71,13 +70,10 @@ sealed class WeatherModule : IIslandModule
         _ = UpdateAsync();
     }
 
-    static (double, double, string)? Load()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(Settings.Key);
-        return key?.GetValue("WeatherPlace") is string s && s.Split('|') is [var lat, var lon, var name]
+    static (double, double, string)? Load() =>
+        Settings.WeatherPlace.Split('|') is [var lat, var lon, var name]
             && double.TryParse(lat, CultureInfo.InvariantCulture, out var la) && double.TryParse(lon, CultureInfo.InvariantCulture, out var lo)
             ? (la, lo, name) : null;
-    }
 
     async Task SearchCityAsync(string city)
     {
@@ -91,8 +87,7 @@ sealed class WeatherModule : IIslandModule
             string name = first.GetProperty("name").GetString() ?? city;
             if (first.TryGetProperty("admin1", out var state)) name += ", " + state.GetString();
             _where = (first.GetProperty("latitude").GetDouble(), first.GetProperty("longitude").GetDouble(), name);
-            using (var key = Registry.CurrentUser.CreateSubKey(Settings.Key))
-                key.SetValue("WeatherPlace", string.Create(CultureInfo.InvariantCulture, $"{_where.Value.Lat}|{_where.Value.Lon}|{name}"));
+            Settings.WeatherPlace = string.Create(CultureInfo.InvariantCulture, $"{_where.Value.Lat}|{_where.Value.Lon}|{name}");
             _city.Text = name;
             Keyboard.ClearFocus();
             await UpdateAsync();
