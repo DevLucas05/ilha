@@ -21,8 +21,10 @@ static class Widgets
     public static readonly string[] Kinds = ["Relógio", "Sistema", "Notas", "Fotos", "Clima"];
     const string Key = Settings.Key + @"\Widgets";
     static readonly List<WidgetWindow> Open = [];
-    static readonly DispatcherTimer Watch = new() { Interval = TimeSpan.FromSeconds(2) };
-    static bool _locked;
+    static bool _locked, _fullscreen;
+
+    /// <summary>A ilha já confere a tela cheia a cada 1 s e avisa aqui: uma checagem só para os dois.</summary>
+    public static bool Fullscreen { set { _fullscreen = value; UpdatePause(); } }
 
     /// <summary>Tela cheia na frente ou sessão bloqueada: os widgets param de atualizar.</summary>
     public static bool Paused { get; private set; }
@@ -48,13 +50,11 @@ static class Widgets
             foreach (var id in key?.GetSubKeyNames() ?? [])
                 Show(id);
         SystemEvents.SessionSwitch += (_, e) => { _locked = e.Reason is SessionSwitchReason.SessionLock; UpdatePause(); };
-        Watch.Tick += (_, _) => UpdatePause();
-        Watch.Start();
     }
 
     static void UpdatePause()
     {
-        bool paused = _locked || Native.FullscreenInFront();
+        bool paused = _locked || _fullscreen;
         if (paused == Paused) return;
         Paused = paused;
         PausedChanged?.Invoke();

@@ -123,8 +123,9 @@ public partial class IslandWindow : Window
         _fullscreenWatch.Tick += (_, _) =>
         {
             string front = Settings.ForegroundProcess();
-            bool hide = _userHidden || Native.FullscreenInFront() ||
-                Settings.HideIn.Contains(front, StringComparer.OrdinalIgnoreCase);
+            bool fullscreen = Native.FullscreenInFront();
+            Widgets.Fullscreen = fullscreen;   // os widgets param junto (uma checagem só)
+            bool hide = _userHidden || fullscreen || Settings.HideIn.Contains(front, StringComparer.OrdinalIgnoreCase);
             FollowFrontApp(front);
             FollowCursorScreen();
             WatchIdle();
