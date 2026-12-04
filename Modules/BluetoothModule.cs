@@ -49,7 +49,7 @@ sealed class BluetoothModule : IIslandModule
         _rows.Children.Clear();
         foreach (var (name, level) in found)
         {
-            var glyph = new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12, Text = BluetoothGlyph, Foreground = Ui.Dim, VerticalAlignment = VerticalAlignment.Center };
+            var glyph = Ui.Glyph(BluetoothGlyph, 12, Ui.Dim);
             var label = Ui.Label(12, Ui.Dim);
             label.Text = name;
             label.Margin = new Thickness(18, 0, 40, 0);

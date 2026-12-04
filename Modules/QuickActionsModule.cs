@@ -20,8 +20,8 @@ sealed class QuickActionsModule : IIslandModule
     const string CameraGlyph = "\uE722", TextGlyph = "\uE8C8", QrGlyph = "\uED14", VideoGlyph = "\uE714", ErrorGlyph = "\uE783";
 
     readonly DispatcherTimer _notice = new() { Interval = TimeSpan.FromSeconds(4) };
-    readonly TextBlock _compactGlyph = Glyph(), _compactText = Ui.Label(12, Ui.Text);
-    readonly TextBlock _lastGlyph = Glyph(), _lastText = Ui.Label(12, Ui.Dim);
+    readonly TextBlock _compactGlyph = Ui.Glyph("", 13, Ui.Text), _compactText = Ui.Label(12, Ui.Text);
+    readonly TextBlock _lastGlyph = Ui.Glyph("", 13, Ui.Text), _lastText = Ui.Label(12, Ui.Dim);
     readonly Ellipse _compactDot = Dot(), _lastDot = Dot();
     readonly CheckIcon _copiedCheck = new(18, Ui.Text) { Visibility = Visibility.Collapsed };
     readonly Button _open;
@@ -71,8 +71,6 @@ sealed class QuickActionsModule : IIslandModule
         if (Nvidia.Available) ((StackPanel)ExpandedView).Children.Add(NvidiaRow());
         ((StackPanel)ExpandedView).Children.Add(last);
     }
-
-    static TextBlock Glyph() => new() { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13, Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center };
 
     static Ellipse Dot() => new() { Width = 10, Height = 10, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
 
@@ -232,7 +230,6 @@ sealed class QuickActionsModule : IIslandModule
         if (_target == null) return;
         // Só o arquivo que a própria ilha salvou, ou um link http(s) já conferido.
         if (!File.Exists(_target) && !IsWebLink(_target)) return;
-        try { Process.Start(new ProcessStartInfo(_target) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { Notify(ErrorGlyph, L.T("Nenhum programa abre isso no Windows")); }
+        if (!Ui.Open(_target)) Notify(ErrorGlyph, L.T("Nenhum programa abre isso no Windows"));
     }
 }

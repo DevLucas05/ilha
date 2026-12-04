@@ -92,25 +92,13 @@ sealed class DockModule : IIslandModule
             HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 64, Margin = new Thickness(0, 4, 0, 0),
         };
         Ui.WithFont(name);
-        var button = Ui.Button("", 12, () => Open(path));
-        button.Content = new StackPanel { Width = 64, Children = { Icon(path), name } };
+        var button = Ui.Button("", 12, () => Ui.Open(path));   // false: atalho quebrado, o Windows já não acha o app
+        button.Content = new StackPanel { Width = 64, Children = { Ui.FileIcon(path, 30, 26), name } };
         button.Padding = new Thickness(2, 6, 2, 4);
         button.Margin = new Thickness(0, 0, 4, 4);
         button.ToolTip = removable ? path + "\n" + L.T("Botão direito tira do dock") : path;
         System.Windows.Automation.AutomationProperties.SetName(button, title);
         if (removable) button.MouseRightButtonUp += (_, e) => { Unpin(path); e.Handled = true; };
         return button;
-    }
-
-    static FrameworkElement Icon(string path)
-    {
-        if (Native.FileIcon(path) is { } icon) return new Image { Width = 30, Height = 30, HorizontalAlignment = HorizontalAlignment.Center, Source = icon };
-        return new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 26, Text = "\uE8B7", Foreground = Ui.Text, HorizontalAlignment = HorizontalAlignment.Center };
-    }
-
-    void Open(string path)
-    {
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { /* atalho quebrado: o Windows já não acha o app */ }
     }
 }

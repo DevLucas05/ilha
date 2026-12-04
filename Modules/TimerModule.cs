@@ -25,7 +25,7 @@ sealed class TimerModule : IIslandModule
     readonly DispatcherTimer _doneTimeout = new() { Interval = TimeSpan.FromMinutes(1) };
     readonly DispatcherTimer _flash = new() { Interval = TimeSpan.FromSeconds(5) };
     readonly TextBlock _compactText = Ui.Label(13, Ui.Text, FontWeights.SemiBold);
-    readonly Path _ring = new() { Stroke = Ui.Orange,StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+    readonly Path _ring = new() { Stroke = Ui.Orange, StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
     readonly TextBlock _label = Ui.Label(15, Ui.Text, FontWeights.SemiBold);
     readonly StackPanel _idleButtons, _runningButtons, _doneButtons, _idleExtras;
     readonly Button _pauseResume, _addMinute;
@@ -65,7 +65,7 @@ sealed class TimerModule : IIslandModule
     public TimerModule()
     {
         var ringTrack = new Ellipse { Width = 16, Height = 16, Stroke = Ui.Track, StrokeThickness = 2 };
-        var glyph = new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 8, Text = TimerGlyph, Foreground = Ui.Orange,HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var glyph = new TextBlock { FontFamily = Ui.IconFont, FontSize = 8, Text = TimerGlyph, Foreground = Ui.Orange, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var ring = new Grid { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Children = { ringTrack, _ring, glyph } };
         _compactText.Margin = new Thickness(6, 0, 0, 0);
         CompactView = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { ring, _compactText } };

@@ -581,7 +581,7 @@ public partial class IslandWindow : Window
         foreach (var (text, check, run) in MenuItems())
         {
             if (text.Length == 0) { list.Children.Add(new Border { Height = 1, Background = Ui.Track, Margin = new Thickness(4, 6, 4, 6) }); continue; }
-            var mark = new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12, Width = 22, Text = check == true ? "" : "", VerticalAlignment = VerticalAlignment.Center };
+            var mark = new TextBlock { FontFamily = Ui.IconFont, FontSize = 12, Width = 22, Text = check == true ? "" : "", VerticalAlignment = VerticalAlignment.Center };
             var label = Ui.Label(13, Ui.Text);
             label.Text = text;
             label.Width = OpenW - 90;

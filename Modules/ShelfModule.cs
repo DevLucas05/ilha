@@ -122,12 +122,12 @@ sealed class ShelfModule : IIslandModule
         var row = new DockPanel
         {
             Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand, ToolTip = path,
-            Children = { remove, pin, Icon(path), name },
+            Children = { remove, pin, Ui.FileIcon(path, 18, 15), name },
         };
         Point? press = null;
         row.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ClickCount == 2) Open(path);
+            if (e.ClickCount == 2 && !Ui.Open(path)) Say(L.T("Nenhum programa abre esse arquivo."));
             press = e.GetPosition(row);
             row.CaptureMouse();   // a linha tem 14 px: um puxão rápido sai dela antes dos 5 px, e sem captura o arraste se perde
             e.Handled = true;     // não vira arraste da ilha
@@ -142,18 +142,6 @@ sealed class ShelfModule : IIslandModule
             DragDrop.DoDragDrop(row, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy);   // só cópia: mover tirava o original do lugar (e na Lixeira, apagava)
         };
         return row;
-    }
-
-    static FrameworkElement Icon(string path)
-    {
-        if (Native.FileIcon(path) is { } icon) return new Image { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center, Source = icon };
-        return new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, Text = Directory.Exists(path) ? "\uE8B7" : "\uE8A5", Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center };
-    }
-
-    void Open(string path)
-    {
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { Say(L.T("Nenhum programa abre esse arquivo.")); }
     }
 
     // Zip ao lado do primeiro item (ou em Downloads, se lá não der); pastas entram inteiras. O zip vai para a prateleira.

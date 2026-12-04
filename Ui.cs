@@ -118,6 +118,32 @@ static class Ui
     /// <summary>Congela e devolve o mesmo objeto (pincéis, easings fixos).</summary>
     public static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
+    /// <summary>Fonte dos ícones, a mesma do estilo dos botões (IslandWindow.xaml).</summary>
+    public static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+    /// <summary>Ícone em texto (glifo do Segoe Fluent Icons), centrado na vertical.</summary>
+    public static TextBlock Glyph(string glyph, double size, Brush color) => new()
+    {
+        FontFamily = IconFont, FontSize = size, Text = glyph, Foreground = color, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>Ícone do Windows do arquivo ou pasta; sem ícone do Shell, o glifo de pasta ou de arquivo.</summary>
+    public static FrameworkElement FileIcon(string path, double size, double glyphSize)
+    {
+        if (Native.FileIcon(path) is { } icon)
+            return new Image { Width = size, Height = size, Source = icon, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var glyph = Glyph(System.IO.Directory.Exists(path) ? "\uE8B7" : "\uE8A5", glyphSize, Text);
+        glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        return glyph;
+    }
+
+    /// <summary>Abre arquivo, pasta, atalho ou link no programa padrão do Windows. false se nenhum programa abre.</summary>
+    public static bool Open(string target)
+    {
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); return true; }
+        catch (System.ComponentModel.Win32Exception) { return false; }
+    }
+
     public static TextBlock Label(double size, Brush color, FontWeight? weight = null) => new()
     {
         FontSize = size,
