@@ -403,9 +403,11 @@ public partial class IslandWindow : Window
     Point CursorDip()
     {
         var p = Forms.Cursor.Position;
-        var dpi = VisualTreeHelper.GetDpi(this);
-        return new Point(p.X / dpi.DpiScaleX, p.Y / dpi.DpiScaleY);
+        return new Point(p.X / _dpi.DpiScaleX, p.Y / _dpi.DpiScaleY);
     }
+
+    DpiScale _dpi = new(1, 1);   // guardado: o cursor pede 30 vezes por segundo
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { base.OnDpiChanged(oldDpi, newDpi); _dpi = newDpi; }
 
     // O WPF manda MouseLeave falso quando a ilha muda de tamanho sob o cursor parado (e IsMouseOver
     // fica errado até o próximo movimento): a posição real do cursor decide.
@@ -424,6 +426,7 @@ public partial class IslandWindow : Window
     {
         base.OnSourceInitialized(e);
         var hwnd = _hwnd = new WindowInteropHelper(this).Handle;
+        _dpi = VisualTreeHelper.GetDpi(this);
         Native.NoActivate(hwnd);
         // Ctrl+Alt+O abre e trava a ilha (ou fecha, se já travada), como no Atoll; ocupado por outro app, fica sem.
         HwndSource.FromHwnd(hwnd).AddHook(WndProc);
@@ -678,25 +681,27 @@ public partial class IslandWindow : Window
     bool _yielding;
     long _restSince;
 
+    Point _cursorLast;
+
+    // 30 vezes por segundo: o barato primeiro; "em cima da ilha" (transformação pela árvore visual) só quando importa.
     void WatchCursor()
     {
         if (_hwnd == IntPtr.Zero) return;   // a janela ainda não foi criada
         var p = CursorDip();
         long now = _clock.ElapsedMilliseconds;
-        if (_cursorTrail.Count > 0 && _cursorTrail.Last().At != p) _cursorMovedAt = Environment.TickCount64;
+        if (p != _cursorLast) { _cursorLast = p; _cursorMovedAt = Environment.TickCount64; }
         _cursorTrail.Enqueue((now, p));
         while (_cursorTrail.Count > 1 && now - _cursorTrail.Peek().Ms > 120) _cursorTrail.Dequeue();
         if (_open || _locked || _pressed || !IsVisible || Tucked) { if (_yielding) StopYield(); return; }
         var (t0, p0) = _cursorTrail.Peek();
         double speed = now > t0 ? (p - p0).Length / (now - t0) : 0;   // DIP por ms
-        bool on = CursorOnIsland();
         if (!_yielding)
         {
             // Botão esquerdo apertado = arrastando algo (um arquivo para a prateleira): a ilha não cede.
-            if (on && speed > 1.2 && !Native.KeyDown(0x01)) StartYield(now);
+            if (speed > 1.2 && CursorOnIsland() && !Native.KeyDown(0x01)) StartYield(now);
             return;
         }
-        if (!on) { StopYield(); return; }
+        if (!CursorOnIsland()) { StopYield(); return; }
         if (speed > 0.05) _restSince = now;
         if (p.Y <= ScreenTopDip() + 1 || now - _restSince > 350) StopYield();
     }
