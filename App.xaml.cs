@@ -96,6 +96,8 @@ public partial class App : Application
             test.RenderToFile(e.Args[r + 1], p >= 0 ? e.Args[p + 1] : null);
             return;
         }
+        // Desempenho da ilha normal, uma tabela por minuto (Profiler.cs). Ilha.exe --profile saida.txt
+        if (e.Args is ["--profile", var profileOut]) Profiler.Start(profileOut);
 #endif
         // Erro que derruba a ilha fica anotado: diagnóstico e modo leve na próxima abertura.
         DispatcherUnhandledException += (_, ex) => Diagnostics.LogCrash(ex.Exception);
