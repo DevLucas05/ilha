@@ -6,22 +6,65 @@ using System.Windows.Media.Imaging;
 namespace Ilha;
 
 /// <summary>
-/// Copia, em 1/4 da resolução, a área da tela atrás da janela para um WriteableBitmap: o fundo do vidro.
-/// A janela precisa estar fora das capturas (WDA_EXCLUDEFROMCAPTURE), senão ela copiaria a si mesma.
+/// Copia, em 1/4 da resolução, a área da tela atrás da janela: o fundo do vidro. A janela precisa estar fora das
+/// capturas (WDA_EXCLUDEFROMCAPTURE), senão ela copiaria a si mesma.
+/// A cópia roda numa thread própria: cada uma espera ~7 ms pelo compositor do Windows (DWM), qualquer que seja o
+/// tamanho, e na thread da interface isso travava a ilha. Ritmo: ~16 por segundo com a tela mudando, 5 logo depois,
+/// 1 por segundo com ela parada; Wake() copia na hora (outra janela na frente).
 /// </summary>
 sealed class ScreenBackdrop
 {
     public const int Scale = 4;          // barato, e o desfoque esconde a perda de resolução
     const int HALFTONE = 4;              // média dos pixels ao reduzir, em vez de pular pixels
 
+    sealed class Frame { public byte[] Pixels = []; public int W, H; }
+
+    readonly IntPtr _hwnd;
+    readonly Action _changed;
+    readonly AutoResetEvent _wake = new(false);
+    readonly object _swap = new();
+    Frame _back = new(), _ready = new(), _front = new();   // _back e o GDI: só a thread da cópia; _front: só a da UI
+    bool _hasFrame;
+    volatile bool _active;
+
+    // GDI da thread da cópia
     IntPtr _memDc, _dib, _bits;
-    byte[] _pixels = [];
     int _w, _h, _lastHash;
 
     public WriteableBitmap? Bitmap { get; private set; }
 
-    /// <summary>Copia a área (pixels físicos da tela). Devolve false se nada mudou desde a última cópia.</summary>
-    public bool Capture(int x, int y, int width, int height)
+    /// <param name="changed">Chamado na thread da cópia quando chega uma imagem diferente (Present a publica).</param>
+    public ScreenBackdrop(IntPtr hwnd, Action changed)
+    {
+        (_hwnd, _changed) = (hwnd, changed);
+        new Thread(Loop) { IsBackground = true, Name = "Ilha vidro" }.Start();
+    }
+
+    /// <summary>Copiar ou não (vidro na tela). Desligada, a thread dorme até religar.</summary>
+    public bool Active
+    {
+        set { if (_active == value) return; _active = value; if (value) _wake.Set(); }
+    }
+
+    /// <summary>Copia agora, sem esperar o próximo passo do ritmo.</summary>
+    public void Wake() => _wake.Set();
+
+    void Loop()
+    {
+        int unchanged = 0;
+        while (true)
+        {
+            int wait = !_active ? Timeout.Infinite : unchanged == 0 ? 60 : unchanged < 10 ? 200 : 1000;
+            _wake.WaitOne(wait);
+            if (!_active) continue;
+            var r = Native.WindowRect(_hwnd);
+            if (Capture(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top)) { unchanged = 0; _changed(); }
+            else unchanged++;
+        }
+    }
+
+    // Copia a área (pixels físicos da tela) para _ready. false se nada mudou desde a última cópia.
+    bool Capture(int x, int y, int width, int height)
     {
         int w = Math.Max(1, width / Scale), h = Math.Max(1, height / Scale);
         if (w != _w || h != _h) Allocate(w, h);
@@ -29,19 +72,37 @@ sealed class ScreenBackdrop
         try { StretchBlt(_memDc, 0, 0, w, h, screen, x, y, width, height, Native.SRCCOPY); }
         finally { Native.ReleaseDC(IntPtr.Zero, screen); }
         GdiFlush();
-        Marshal.Copy(_bits, _pixels, 0, _pixels.Length);
+        if (_back.Pixels.Length != w * h * 4) _back.Pixels = new byte[w * h * 4];
+        (_back.W, _back.H) = (w, h);
+        Marshal.Copy(_bits, _back.Pixels, 0, _back.Pixels.Length);
         // Fundo parado (o caso comum no topo da tela): não redesenha a janela transparente à toa.
         var hash = new HashCode();
-        hash.AddBytes(_pixels);
+        hash.AddBytes(_back.Pixels);
         int now = hash.ToHashCode();
         if (now == _lastHash) return false;
         _lastHash = now;
-        Bitmap!.WritePixels(new Int32Rect(0, 0, w, h), _pixels, w * 4, 0);
+        lock (_swap) { (_back, _ready) = (_ready, _back); _hasFrame = true; }
         return true;
     }
 
-    /// <summary>Brilho médio (0 = preto, 1 = branco) de um retângulo da última cópia, em pixels da cópia.</summary>
-    public double Luminance(int x, int y, int w, int h) => Luminance(_pixels, _w, _h, x, y, w, h);
+    /// <summary>Na thread da UI: publica a última imagem no Bitmap. false se não chegou nenhuma nova.</summary>
+    public bool Present()
+    {
+        lock (_swap)
+        {
+            if (!_hasFrame) return false;
+            (_ready, _front) = (_front, _ready);
+            _hasFrame = false;
+        }
+        if (Bitmap == null || Bitmap.PixelWidth != _front.W || Bitmap.PixelHeight != _front.H)
+            // Bgr32: o GDI deixa o byte de alfa em 0, que em Bgra32 seria tudo transparente.
+            Bitmap = new WriteableBitmap(_front.W, _front.H, 96, 96, PixelFormats.Bgr32, null);
+        Bitmap.WritePixels(new Int32Rect(0, 0, _front.W, _front.H), _front.Pixels, _front.W * 4, 0);
+        return true;
+    }
+
+    /// <summary>Brilho médio (0 = preto, 1 = branco) de um retângulo da imagem publicada, em pixels da cópia.</summary>
+    public double Luminance(int x, int y, int w, int h) => Luminance(_front.Pixels, _front.W, _front.H, x, y, w, h);
 
     static ScreenBackdrop() =>
         System.Diagnostics.Debug.Assert(Math.Abs(Luminance([255, 255, 255, 0, 0, 0, 0, 0], 2, 1, 0, 0, 2, 1) - 0.5) < 0.01);
@@ -70,9 +131,6 @@ sealed class ScreenBackdrop
         Native.SelectObject(_memDc, _dib);
         SetStretchBltMode(_memDc, HALFTONE);
         SetBrushOrgEx(_memDc, 0, 0, IntPtr.Zero);   // obrigatório depois de HALFTONE
-        _pixels = new byte[w * h * 4];
-        // Bgr32: o GDI deixa o byte de alfa em 0, que em Bgra32 seria tudo transparente.
-        Bitmap = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgr32, null);
         (_w, _h, _lastHash) = (w, h, 0);
     }
 

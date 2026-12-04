@@ -275,6 +275,17 @@ static class Native
     [DllImport("gdi32.dll")] internal static extern bool DeleteObject(IntPtr obj);
     [DllImport("gdi32.dll")] internal static extern bool DeleteDC(IntPtr dc);
 
+    // ---- janela da frente trocou (vidro)
+
+    public delegate void WinEventProc(IntPtr hook, uint e, IntPtr hwnd, int objectId, int childId, uint thread, uint time);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc proc, uint process, uint thread, uint flags);
+
+    /// <summary>
+    /// Chama proc quando outra janela vem para a frente (EVENT_SYSTEM_FOREGROUND, fora do processo dela), na thread
+    /// que chamou, que precisa ter fila de mensagens. Quem chama guarda o delegate enquanto o gancho existir.
+    /// </summary>
+    public static void OnForegroundChange(WinEventProc proc) => SetWinEventHook(0x0003, 0x0003, IntPtr.Zero, proc, 0, 0, 0 /* WINEVENT_OUTOFCONTEXT */);
+
     // ---- nome de um programa como o Windows mostra (mixer por app)
 
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
