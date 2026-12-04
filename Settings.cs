@@ -89,9 +89,16 @@ static class Settings
     public static string ForegroundProcess()
     {
         Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out uint pid);
-        try { return pid == 0 ? "" : Process.GetProcessById((int)pid).ProcessName; }
-        catch (ArgumentException) { return ""; }
+        // Guardado pelo PID: a ilha pergunta a cada segundo, e GetProcessById percorre a lista de processos do sistema.
+        if (pid == _foregroundPid) return _foregroundName;
+        try { _foregroundName = pid == 0 ? "" : Process.GetProcessById((int)pid).ProcessName; }
+        catch (ArgumentException) { _foregroundName = ""; }
+        _foregroundPid = pid;
+        return _foregroundName;
     }
+
+    static uint _foregroundPid = uint.MaxValue;
+    static string _foregroundName = "";
 
     // Lidas do registro uma vez e guardadas: algumas são pedidas a cada segundo (esconder em apps, hemisfério,
     // ocioso, seguir o cursor). Toda escrita passa por Set ou ResetAppearance, que esquecem o valor guardado.
