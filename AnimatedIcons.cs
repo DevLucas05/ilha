@@ -147,6 +147,7 @@ sealed class SpinnerCheckIcon : MorphIcon
         Canvas.Children.Add(_ring);
         Canvas.Children.Add(_arc);
         Canvas.Children.Add(_check);
+        IsVisibleChanged += (_, _) => Spin();
     }
 
     public bool Done
@@ -157,7 +158,6 @@ sealed class SpinnerCheckIcon : MorphIcon
             _done = value;
             if (value)
             {
-                _spin.BeginAnimation(RotateTransform.AngleProperty, null);
                 To(_arc, OpacityProperty, 0, 200);
                 To(_ring, OpacityProperty, 1, 250);
                 Draw(_check, 24.2, 380, show: true);
@@ -167,15 +167,21 @@ sealed class SpinnerCheckIcon : MorphIcon
                 To(_arc, OpacityProperty, 1, 150);
                 To(_ring, OpacityProperty, 0, 150);
                 Draw(_check, 24.2, 150, show: false);
-                if (Ui.Motion)
-                {
-                    var spin = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever };
-                    // 24 quadros por segundo bastam para um arco girando: a ilha fica leve mesmo com o Claude trabalhando horas.
-                    Timeline.SetDesiredFrameRate(spin, 24);
-                    _spin.BeginAnimation(RotateTransform.AngleProperty, spin);
-                }
             }
+            Spin();
         }
+    }
+
+    // Gira só trabalhando e na tela: escondido (a compacta mostrando a música, ilha aberta noutra aba) o relógio da
+    // animação seguia pedindo quadros ao WPF. 24 por segundo bastam para um arco girando.
+    void Spin()
+    {
+        bool on = _done == false && IsVisible && Ui.Motion;
+        if (on == _spin.HasAnimatedProperties) return;
+        if (!on) { _spin.BeginAnimation(RotateTransform.AngleProperty, null); return; }
+        var spin = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(spin, 24);
+        _spin.BeginAnimation(RotateTransform.AngleProperty, spin);
     }
 }
 

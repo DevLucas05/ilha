@@ -135,6 +135,7 @@ sealed class MusicModule : IIslandModule
 
         _tick.Tick += (_, _) => UpdateProgress();
         ExpandedView.IsVisibleChanged += (_, _) => { if (ExpandedView.IsVisible) RefreshPlayerVolume(); };
+        CompactView.IsVisibleChanged += (_, _) => AnimateWave(_playing);
         _ = StartAsync();
     }
 
@@ -425,9 +426,11 @@ sealed class MusicModule : IIslandModule
     readonly double[] _barLevels = new double[4];
     static readonly double[] BarWeights = [0.75, 1.0, 0.85, 0.6];
 
+    // Gira e ondula só tocando e com a compacta da música na tela: escondida (outra atividade na compacta, ilha
+    // aberta, tela cheia) o disco e a onda seguiam pedindo quadros.
     void AnimateWave(bool on)
     {
-        if (on && Ui.Motion)
+        if (on && Ui.Motion && CompactView.IsVisible)
         {
             if (_waveTick.IsEnabled) return;
             if (!_spin.HasAnimatedProperties)

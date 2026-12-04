@@ -953,6 +953,8 @@ public partial class IslandWindow : Window
         // Fechada, o conteúdo aberto (progresso, timer, CPU) não é desenhado: cada quadro redesenha a
         // janela transparente inteira. Hidden ainda é medido, então FitOpenHeight continua certo.
         OpenContent.Visibility = OpenContent.Opacity > 0 ? Visibility.Visible : Visibility.Hidden;
+        // O mesmo com a compacta (aberta ou em alça): o disco da música e o arco do Claude param de girar escondidos.
+        CompactContent.Visibility = CompactContent.Opacity > 0 ? Visibility.Visible : Visibility.Hidden;
     }
 
     static double Lerp(double a, double b, double t) => a + (b - a) * t;
