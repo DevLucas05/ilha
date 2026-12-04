@@ -63,8 +63,9 @@ public partial class IslandWindow : Window
     bool _open, _locked;
     readonly DispatcherTimer _fullscreenWatch = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly ScreenBackdrop _backdrop = new();
-    // ponytail: copia a janela inteira (110×120 px reduzidos) a ~16 fps; só a área da ilha se a CPU pesar
-    readonly DispatcherTimer _glassTick = new() { Interval = TimeSpan.FromMilliseconds(60) };
+    // ponytail: copia a janela inteira (110×120 px reduzidos), ~16 fps com a tela mudando e 5 parada; só a área da ilha se a CPU pesar
+    readonly DispatcherTimer _glassTick = new() { Interval = GlassFast };
+    static readonly TimeSpan GlassFast = TimeSpan.FromMilliseconds(60), GlassIdle = TimeSpan.FromMilliseconds(200);
 
     public IslandWindow(IReadOnlyList<IIslandModule> modules)
     {
@@ -1009,7 +1010,9 @@ public partial class IslandWindow : Window
         if (Island.Background != _tint) Island.Background = _tint;
         var r = Native.WindowRect(hwnd);
         // Capture devolve false com a tela igual; voltando do fundo sólido a imagem pode estar desligada, então confere sempre.
-        _backdrop.Capture(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+        // Tela parada atrás da ilha (o comum no topo): copia 5 vezes por segundo em vez de 16; mudou, volta na hora.
+        var next = _backdrop.Capture(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) ? GlassFast : GlassIdle;
+        if (_glassTick.Interval != next) _glassTick.Interval = next;
         if (Backdrop.Source != _backdrop.Bitmap) Backdrop.Source = _backdrop.Bitmap;
 
         // Película adaptativa, como o vidro do iPhone: fundo claro atrás da ilha pede película mais escura
