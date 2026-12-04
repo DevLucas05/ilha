@@ -176,6 +176,30 @@ static class CoreAudio
         return device.Activate(ref iid, 1, IntPtr.Zero, out var meter) == 0 ? (IAudioMeterInformation)meter : null;
     }
 
+    // Um leitor só do pico para a aura, o brilho, o personagem e a ondinha da música (cada um pede 30 vezes por
+    // segundo): a menos de 25 ms da última leitura devolve a mesma. A saída padrão muda (fone conectado), então
+    // pega o medidor de novo a cada 3 s.
+    // ponytail: na thread da UI como o resto do CoreAudio; thread própria se o Audiosrv voltar a travar a ilha
+    static IAudioMeterInformation? _meter;
+    static long _peakAt, _meterAt;
+    static float _peak;
+
+    /// <summary>Pico da saída padrão agora (0 a 1); 0 sem saída de áudio.</summary>
+    public static float Peak()
+    {
+        long now = Environment.TickCount64;
+        if (now - _peakAt < 25) return _peak;
+        _peakAt = now;
+        if (now - _meterAt > 3000)
+        {
+            _meterAt = now;
+            try { _meter = DefaultMeter(); }
+            catch (COMException) { _meter = null; }   // serviço de áudio reiniciando
+        }
+        if (_meter == null || _meter.GetPeakValue(out _peak) != 0) { _peak = 0; _meter = null; }
+        return _peak;
+    }
+
     // ---- sessões de áudio por programa (audiopolicy.h): mixer por app e volume do player
 
     [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

@@ -419,7 +419,6 @@ sealed class MusicModule : IIslandModule
     // Ondinha ao som (Atoll): enquanto toca, as barras seguem o pico real da saída de áudio a 30 fps
     // (cada quadro redesenha a janela transparente inteira, então não mais que isso).
     readonly DispatcherTimer _waveTick = new() { Interval = TimeSpan.FromMilliseconds(33) };
-    CoreAudio.IAudioMeterInformation? _meter;
     readonly double[] _barLevels = new double[4];
     static readonly double[] BarWeights = [0.75, 1.0, 0.85, 0.6];
 
@@ -428,8 +427,6 @@ sealed class MusicModule : IIslandModule
         if (on && Ui.Motion)
         {
             if (_waveTick.IsEnabled) return;
-            try { _meter ??= CoreAudio.DefaultMeter(); }
-            catch (Exception) { _meter = null; }
             if (!_spin.HasAnimatedProperties)
             {
                 var spin = new DoubleAnimation(_spin.Angle, _spin.Angle + 360, TimeSpan.FromSeconds(8)) { RepeatBehavior = RepeatBehavior.Forever };
@@ -450,9 +447,7 @@ sealed class MusicModule : IIslandModule
 
     void WaveFrame(object? sender, EventArgs e)
     {
-        float peak = 0;
-        try { _meter?.GetPeakValue(out peak); }
-        catch (Exception) { _meter = null; }   // saída trocou: pega a nova no próximo play
+        float peak = CoreAudio.Peak();
         for (int i = 0; i < _bars.Length; i++)
         {
             // Cada barra com um peso e um tremor próprios; sobe rápido e desce devagar, como um medidor.

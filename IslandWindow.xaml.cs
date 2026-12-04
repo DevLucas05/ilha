@@ -717,18 +717,12 @@ public partial class IslandWindow : Window
     // Por dentro da borda: brilho por fora teria pixels semitransparentes em volta, e eles bloqueariam cliques.
     readonly Border _aura = new() { BorderThickness = new Thickness(1.5), BorderBrush = Ui.Accent, Opacity = 0, IsHitTestVisible = false };
     readonly DispatcherTimer _auraTick = new() { Interval = TimeSpan.FromMilliseconds(33) };
-    CoreAudio.IAudioMeterInformation? _meter;
     double _auraLevel;
-    int _auraFrames;
     bool _auraOn;
 
     void AuraFrame()
     {
-        // A saída padrão muda (fone conectado): pega o medidor de novo a cada 3 s.
-        if (_meter == null || ++_auraFrames % 90 == 0) _meter = CoreAudio.DefaultMeter();
-        float peak = 0;
-        try { _meter?.GetPeakValue(out peak); }
-        catch (System.Runtime.InteropServices.COMException) { _meter = null; }
+        float peak = CoreAudio.Peak();
         _auraLevel = peak > _auraLevel ? peak : _auraLevel * 0.86;   // sobe na hora, desce devagar
         double target = !_auraOn || Tucked || !IsVisible ? 0 : Math.Min(1, _auraLevel * 1.5);
         if (Math.Abs(_aura.Opacity - target) > 0.01) _aura.Opacity = target;
