@@ -28,7 +28,7 @@ sealed class NotificationsModule : IIslandModule
     readonly TextBlock _empty = Ui.Label(12, Ui.Dim), _compactText = Ui.Label(12, Ui.Text);
     readonly BellIcon _bell = new(18, Ui.Text);
     string _shown = "";
-    bool _first = true, _asked;
+    bool _first = true, _asked, _allowed;
 
     public FrameworkElement CompactView { get; }
     public FrameworkElement ExpandedView { get; }
@@ -59,19 +59,24 @@ sealed class NotificationsModule : IIslandModule
 
     async Task PollAsync()
     {
-        if (_listener.GetAccessStatus() != UserNotificationListenerAccessStatus.Allowed)
+        // A permissão é conferida até ser dada (cada consulta custa ~3 ms); revogada, a leitura falha e confere de novo.
+        if (!_allowed)
         {
-            // Pede uma vez (o Windows mostra a pergunta); recusado, a aba explica onde ligar.
-            if (!_asked) { _asked = true; await _listener.RequestAccessAsync(); }
             if (_listener.GetAccessStatus() != UserNotificationListenerAccessStatus.Allowed)
             {
-                Show([], L.T("Sem acesso às notificações: Configurações do Windows › Privacidade e segurança › Notificações"));
-                return;
+                // Pede uma vez (o Windows mostra a pergunta); recusado, a aba explica onde ligar.
+                if (!_asked) { _asked = true; await _listener.RequestAccessAsync(); }
+                if (_listener.GetAccessStatus() != UserNotificationListenerAccessStatus.Allowed)
+                {
+                    Show([], L.T("Sem acesso às notificações: Configurações do Windows › Privacidade e segurança › Notificações"));
+                    return;
+                }
             }
+            _allowed = true;
         }
         IReadOnlyList<UserNotification> raw;
         try { raw = await _listener.GetNotificationsAsync(NotificationKinds.Toast); }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { return; }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { _allowed = false; return; }
         // Cada aviso é lido uma vez: ler todos a cada 3 s (texto, app e hora, um pedido ao Windows por campo)
         // segurava a interface ~190 ms. Os que saíram da Central de Ações saem daqui também.
         var ids = new HashSet<uint>();
