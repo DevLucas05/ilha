@@ -126,10 +126,7 @@ sealed class ClipboardModule : IIslandModule
     {
         if (!SetClipboard(item)) return;
         // Ctrl+V para o app em primeiro plano, que continua sendo o seu (a ilha não pega o foco).
-        keybd_event(0x11, 0, 0, 0);
-        keybd_event(0x56, 0, 0, 0);
-        keybd_event(0x56, 0, 2, 0);
-        keybd_event(0x11, 0, 2, 0);
+        Native.SendChord(0x11 /* Ctrl */, 0x56 /* V */);
     }
 
     bool SetClipboard(Item item)
@@ -164,5 +161,4 @@ sealed class ClipboardModule : IIslandModule
     };
 
     [DllImport("user32.dll")] static extern bool AddClipboardFormatListener(IntPtr hwnd);
-    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, uint extra);
 }

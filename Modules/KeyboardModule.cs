@@ -62,10 +62,9 @@ sealed class KeyboardModule : IIslandModule
     static (IntPtr Window, IntPtr Layout) Foreground()
     {
         var window = Native.GetForegroundWindow();
-        return (window, GetKeyboardLayout(GetWindowThreadProcessId(window, IntPtr.Zero)));
+        return (window, GetKeyboardLayout(Native.GetWindowThreadProcessId(window, out _)));
     }
 
     [DllImport("user32.dll")] static extern short GetKeyState(int vk);
     [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint threadId);
-    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr processId);
 }

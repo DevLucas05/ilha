@@ -12,7 +12,6 @@ namespace Ilha;
 sealed class ScreenBackdrop
 {
     public const int Scale = 4;          // barato, e o desfoque esconde a perda de resolução
-    const uint SRCCOPY = 0x00CC0020;
     const int HALFTONE = 4;              // média dos pixels ao reduzir, em vez de pular pixels
 
     IntPtr _memDc, _dib, _bits;
@@ -26,9 +25,9 @@ sealed class ScreenBackdrop
     {
         int w = Math.Max(1, width / Scale), h = Math.Max(1, height / Scale);
         if (w != _w || h != _h) Allocate(w, h);
-        var screen = GetDC(IntPtr.Zero);
-        try { StretchBlt(_memDc, 0, 0, w, h, screen, x, y, width, height, SRCCOPY); }
-        finally { ReleaseDC(IntPtr.Zero, screen); }
+        var screen = Native.GetDC(IntPtr.Zero);
+        try { StretchBlt(_memDc, 0, 0, w, h, screen, x, y, width, height, Native.SRCCOPY); }
+        finally { Native.ReleaseDC(IntPtr.Zero, screen); }
         GdiFlush();
         Marshal.Copy(_bits, _pixels, 0, _pixels.Length);
         // Fundo parado (o caso comum no topo da tela): não redesenha a janela transparente à toa.
@@ -64,11 +63,11 @@ sealed class ScreenBackdrop
 
     void Allocate(int w, int h)
     {
-        if (_memDc != IntPtr.Zero) { DeleteDC(_memDc); DeleteObject(_dib); }
+        if (_memDc != IntPtr.Zero) { Native.DeleteDC(_memDc); Native.DeleteObject(_dib); }
         var header = new BitmapInfoHeader { Size = 40, Width = w, Height = -h, Planes = 1, BitCount = 32 };   // -h: de cima para baixo
         _dib = CreateDIBSection(IntPtr.Zero, ref header, 0, out _bits, IntPtr.Zero, 0);
-        _memDc = CreateCompatibleDC(IntPtr.Zero);
-        SelectObject(_memDc, _dib);
+        _memDc = Native.CreateCompatibleDC(IntPtr.Zero);
+        Native.SelectObject(_memDc, _dib);
         SetStretchBltMode(_memDc, HALFTONE);
         SetBrushOrgEx(_memDc, 0, 0, IntPtr.Zero);   // obrigatório depois de HALFTONE
         _pixels = new byte[w * h * 4];
@@ -85,13 +84,7 @@ sealed class ScreenBackdrop
         public int Compression, SizeImage, XPelsPerMeter, YPelsPerMeter, ClrUsed, ClrImportant;
     }
 
-    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
-    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
-    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
     [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc, ref BitmapInfoHeader header, uint usage, out IntPtr bits, IntPtr section, uint offset);
-    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
-    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
-    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
     [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr dc, int mode);
     [DllImport("gdi32.dll")] static extern bool SetBrushOrgEx(IntPtr dc, int x, int y, IntPtr previous);
     [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int sw, int sh, uint rop);

@@ -261,4 +261,14 @@ static class Native
         var s = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
         return GlobalMemoryStatusEx(ref s) ? (int)s.MemoryLoad : 0;
     }
+
+    // ---- GDI da cópia de tela (Capture e o vidro, ScreenBackdrop)
+
+    internal const uint SRCCOPY = 0x00CC0020;
+    [DllImport("user32.dll")] internal static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] internal static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+    [DllImport("gdi32.dll")] internal static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] internal static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+    [DllImport("gdi32.dll")] internal static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] internal static extern bool DeleteDC(IntPtr dc);
 }

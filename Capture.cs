@@ -26,34 +26,29 @@ static class Capture
     public static BitmapSource MonitorUnderCursor(out System.Drawing.Rectangle bounds)
     {
         var b = bounds = Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds;
-        IntPtr screen = GetDC(IntPtr.Zero), memory = CreateCompatibleDC(screen), bitmap = CreateCompatibleBitmap(screen, b.Width, b.Height);
+        IntPtr screen = Native.GetDC(IntPtr.Zero), memory = Native.CreateCompatibleDC(screen), bitmap = CreateCompatibleBitmap(screen, b.Width, b.Height);
         try
         {
-            var old = SelectObject(memory, bitmap);
+            var old = Native.SelectObject(memory, bitmap);
             // CAPTUREBLT: pega também janelas em camadas de outros programas (menus, dicas, sobreposições).
             // GDI direto: o Graphics.CopyFromScreen do System.Drawing recusa SourceCopy | CaptureBlt.
-            BitBlt(memory, 0, 0, b.Width, b.Height, screen, b.Left, b.Top, SRCCOPY | CAPTUREBLT);
-            SelectObject(memory, old);
+            BitBlt(memory, 0, 0, b.Width, b.Height, screen, b.Left, b.Top, Native.SRCCOPY | CAPTUREBLT);
+            Native.SelectObject(memory, old);
             var shot = Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             shot.Freeze();
             return shot;
         }
         finally
         {
-            DeleteObject(bitmap);
-            DeleteDC(memory);
-            ReleaseDC(IntPtr.Zero, screen);
+            Native.DeleteObject(bitmap);
+            Native.DeleteDC(memory);
+            Native.ReleaseDC(IntPtr.Zero, screen);
         }
     }
 
-    const uint SRCCOPY = 0x00CC0020, CAPTUREBLT = 0x40000000;
-    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
-    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
-    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    const uint CAPTUREBLT = 0x40000000;
     [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int width, int height);
-    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
     [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dest, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
-    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
 
     /// <summary>Salva em Imagens\Capturas de tela (a pasta do Win+PrtScn) e devolve o caminho.</summary>
     public static string SavePng(BitmapSource image)
@@ -116,6 +111,4 @@ static class Capture
         var qr = new ZXing.BarcodeWriterPixelData { Format = ZXing.BarcodeFormat.QR_CODE, Options = { Width = 120, Height = 120 } }.Write("https://ilha.test/qr");
         Debug.Assert(DecodeQr(qr.Pixels, qr.Width, qr.Height) == "https://ilha.test/qr");
     }
-
-    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr handle);
 }
