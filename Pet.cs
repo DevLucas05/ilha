@@ -25,7 +25,8 @@ sealed class PetLayer : Canvas
     /// mesmo de todos (olhos em 10,15 e 18,15; boca perto de 14,20); DarkFace = boca e sobrancelhas pretas.
     /// </summary>
     internal sealed record Character(string Id, string Name, string[] Body, Color Fill, bool DarkFace,
-        string? Extra = null, Color? ExtraFill = null, Move Dance = Move.Hop, bool Accent = false, bool Shine = false, bool Antenna = false);
+        string? Extra = null, Color? ExtraFill = null, Move Dance = Move.Hop, bool Accent = false, bool Shine = false, bool Antenna = false,
+        bool Image = false);   // Image: a animação importada (PetImage) no lugar do desenho
 
     /// <summary>Na ordem da escolha. Id é o que fica salvo (Settings.Pet): Bolinha e Gato mantêm os de antes.</summary>
     internal static readonly Character[] Characters =
@@ -52,6 +53,7 @@ sealed class PetLayer : Canvas
             Color.FromRgb(0xD9, 0x82, 0x4A), DarkFace: true,
             Extra: "M 13.4,12 L 13.4,7 L 14.6,7 L 14.6,12 Z M 14,8.5 Q 8,2 4.5,5.5 Q 8.5,10.5 14,8.5 Z M 14,7.5 Q 19,0.5 23.5,3.5 Q 19.5,9 14,7.5 Z",
             ExtraFill: Color.FromRgb(0x30, 0xD1, 0x58)),
+        new(PetImage.Id, "Próprio", [], Colors.Transparent, DarkFace: true, Image: true),
     ];
 
     public const double W = 28, H = 26;
@@ -72,6 +74,13 @@ sealed class PetLayer : Canvas
     readonly ScaleTransform _squash = new(1, 1, W / 2, H);
     readonly TranslateTransform _hop = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
+    // Personagem próprio: o quadro da animação e, por cima, a camada dos olhos, que anda na direção do mouse.
+    readonly Image _sprite = new() { Width = W, Height = H }, _eyes = new() { Width = W, Height = H, IsHitTestVisible = false };
+    readonly TranslateTransform _gaze = new();
+    PetImage.Frame[]? _still, _click;
+    PetImage.Frame? _shown;
+    int _rest;                // quadro parado (o primeiro com olhos): emoções de olho desenhado e sem animações
+    long _clickStart = -1, _stillMs, _clickMs;
     Character? _character;
     Mood _mood = (Mood)(-1), _override;
     long _overrideUntil, _nextBlink = 3000, _frame, _hoverSince = -1;
@@ -104,6 +113,10 @@ sealed class PetLayer : Canvas
         Width = W;
         Height = H;
         RenderTransform = new TransformGroup { Children = { _squash, _hop } };
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+        _eyes.RenderTransform = _gaze;
+        Children.Add(_sprite);
+        Children.Add(_eyes);
         Children.Add(_body);
         Children.Add(_extra);
         Children.Add(_shine);
@@ -126,6 +139,8 @@ sealed class PetLayer : Canvas
         {
             e.Handled = true;
             long now = _clock.ElapsedMilliseconds;
+            // Próprio: o clique toca a animação dele (de novo a cada clique); sem ela, só amassa.
+            if (_character is { Image: true }) { if (_click != null) _clickStart = now; else _squeeze = 1; return; }
             _clicks.Add(now);
             _clicks.RemoveAll(t => now - t > TripleClickMs);
             var mood = ClickMood(_clicks);
@@ -145,8 +160,23 @@ sealed class PetLayer : Canvas
         set
         {
             _character = Characters.FirstOrDefault(c => c.Id == value);
+            (_still, _click) = _character is { Image: true } ? (PetImage.Load("parado"), PetImage.Load("clique")) : (null, null);
+            if (_still is { Length: 0 }) _still = null;
+            if (_character is { Image: true } && _still == null) _character = null;   // próprio ainda não importado: como nenhum
             Visibility = _character == null ? Visibility.Collapsed : Visibility.Visible;
             if (_character is not { } c) return;
+            _sprite.Visibility = _eyes.Visibility = c.Image ? Visibility.Visible : Visibility.Collapsed;
+            _body.Visibility = _extra.Visibility = _mouth.Visibility = _brows.Visibility = c.Image ? Visibility.Collapsed : Visibility.Visible;
+            _mood = (Mood)(-1);
+            if (_still != null)
+            {
+                _rest = Math.Max(0, Array.FindIndex(_still, f => f.EyeAt != null));
+                (_stillMs, _clickMs, _clickStart) = (_still.Sum(f => f.Ms), _click?.Sum(f => f.Ms) ?? 0, -1);
+                _shine.Visibility = Visibility.Collapsed;
+                _face = Brushes.Black;   // olho de coração, fechado, tonto: por cima do rosto
+                Show(_still[_rest]);
+                return;
+            }
             _body.Data = c.Body.Select(Geometry.Parse).Aggregate((a, b) => new CombinedGeometry(GeometryCombineMode.Union, a, b));
             _body.Fill = c.Accent ? Ui.Accent : Ui.Frozen(new SolidColorBrush(c.Fill));
             _body.Stroke = Ui.Track;
@@ -200,7 +230,8 @@ sealed class PetLayer : Canvas
         if (mood != _mood) { _mood = mood; Draw(mood); }
 
         // Olhos seguem o cursor (abertos: normal, bravo, curioso, atento).
-        if (mood is Mood.Normal or Mood.Angry or Mood.Surprised or Mood.Alert)
+        if (c.Image) Animate(mood, now, motion, cursorScreen);
+        else if (mood is Mood.Normal or Mood.Angry or Mood.Surprised or Mood.Alert)
         {
             var cursor = PointFromScreen(cursorScreen);
             for (int i = 0; i < 2; i++)
@@ -252,22 +283,62 @@ sealed class PetLayer : Canvas
         }
     }
 
-    /// <summary>Quanto a pupila anda na direção do cursor: até 1,4 px, menos quando o cursor está perto.</summary>
-    static Vector PupilOffset(Point eye, Point cursor)
+    /// <summary>Quanto a pupila anda na direção do cursor: até <paramref name="max"/> px, menos quando o cursor está perto.</summary>
+    static Vector PupilOffset(Point eye, Point cursor, double max = 1.4)
     {
         var d = cursor - eye;
         if (d.Length < 0.001) return default;
         d.Normalize();
-        return d * Math.Min(1.4, (cursor - eye).Length / 30);
+        return d * Math.Min(max, (cursor - eye).Length / 30);
+    }
+
+    /// <summary>
+    /// Próprio: o quadro da vez (o do clique, enquanto toca, senão o da animação parada, em volta) e a camada dos olhos
+    /// deslocada para o cursor. Olho desenhado por cima (coração, fechado, tonto) ou sem animações: o quadro parado.
+    /// </summary>
+    void Animate(Mood mood, long now, bool motion, Point cursorScreen)
+    {
+        bool open = mood is Mood.Normal or Mood.Angry or Mood.Surprised or Mood.Alert;
+        if (_clickStart >= 0 && now - _clickStart >= _clickMs) _clickStart = -1;
+        var f = !open || !motion ? _still![_rest]
+            : _clickStart >= 0 ? At(_click!, now - _clickStart)
+            : At(_still!, now % Math.Max(1, _stillMs));
+        Show(f);
+        var o = open && f.EyeAt is [var a, var b] ? PupilOffset(new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2), PointFromScreen(cursorScreen), max: 1) : default;
+        double x = Math.Round(o.X, 1), y = Math.Round(o.Y, 1);
+        if (_gaze.X != x) _gaze.X = x;
+        if (_gaze.Y != y) _gaze.Y = y;
+    }
+
+    static PetImage.Frame At(PetImage.Frame[] frames, long ms)
+    {
+        foreach (var f in frames)
+        {
+            if (ms < f.Ms) return f;
+            ms -= f.Ms;
+        }
+        return frames[^1];
+    }
+
+    void Show(PetImage.Frame f)
+    {
+        if (ReferenceEquals(f, _shown)) return;
+        _shown = f;
+        _sprite.Source = f.Face;
+        _eyes.Source = f.Eyes;
     }
 
     void Draw(Mood mood)
     {
         bool open = mood is Mood.Normal or Mood.Angry or Mood.Surprised or Mood.Alert;
         bool wide = mood is Mood.Surprised or Mood.Alert;
+        // Próprio: os olhos são os da animação (a camada some quando o olho é desenhado por cima, no lugar deles).
+        bool image = _character is { Image: true };
+        var imageEyes = image ? _still![_rest].EyeAt : null;
+        if (image) _eyes.Visibility = open ? Visibility.Visible : Visibility.Hidden;
         for (int i = 0; i < 2; i++)
         {
-            var at = EyeAt[i];
+            var at = imageEyes?[i] ?? EyeAt[i];
             double r = wide ? 4 : 3.2;
             _whites[i].Width = r * 2;
             _whites[i].Height = wide ? r * 2 : 7.2;
@@ -275,7 +346,7 @@ sealed class PetLayer : Canvas
             _blinking = false;
             Place(_whites[i], at.X, at.Y);
             Place(_pupils[i], at.X, at.Y);
-            _whites[i].Visibility = _pupils[i].Visibility = open ? Visibility.Visible : Visibility.Hidden;
+            _whites[i].Visibility = _pupils[i].Visibility = open && !image ? Visibility.Visible : Visibility.Hidden;
             _glyphs[i].Data = open ? null : Geometry.Parse(EyeGlyph(mood, at, mirrored: i == 1));
             _glyphs[i].Fill = mood == Mood.Love ? Heart : null;
             _glyphs[i].Stroke = mood == Mood.Love ? Heart : _face;
@@ -361,7 +432,7 @@ sealed class PetLayer : Canvas
                 var pet = new PetLayer { Kind = Characters[row].Id, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
                 pet._mood = moods[col];
                 pet.Draw(moods[col]);
-                if (moods[col] == Mood.Normal) { Place(pet._pupils[0], EyeAt[0].X + 1.4, EyeAt[0].Y); Place(pet._pupils[1], EyeAt[1].X + 1.4, EyeAt[1].Y); }
+                if (moods[col] == Mood.Normal) { Place(pet._pupils[0], EyeAt[0].X + 1.4, EyeAt[0].Y); Place(pet._pupils[1], EyeAt[1].X + 1.4, EyeAt[1].Y); pet._gaze.X = 1; }
                 Grid.SetRow(pet, row + 1);
                 Grid.SetColumn(pet, col + 1);
                 grid.Children.Add(pet);

@@ -17,6 +17,7 @@ sealed class AppearanceModule : IIslandModule
     readonly Button _glass, _solid, _photo, _followWindows, _always, _notch, _floating, _aura, _glow, _seasons, _liquid;
     readonly List<(Button Button, string Family)> _fonts = [];
     readonly Button _noPet, _pet;
+    bool _importing;
     readonly List<(Border Frame, int Text, int Accent, int Back)> _themes = [];
 
     public FrameworkElement CompactView { get; } = new Grid();
@@ -103,8 +104,13 @@ sealed class AppearanceModule : IIslandModule
         AddRow(L.T("Efeitos"), new WrapPanel { Children = { _aura, _glow, _seasons, _liquid } });
 
         // Personagem: "Nenhum" ou um dos desenhos; ‹ › trocam e o chip do meio mostra o desenho (8 não cabem em chips).
+        // O último é o próprio: clicar nele importa a sua animação (de novo, para trocar).
         _noPet = Ui.Chip(L.T("Nenhum"), () => Settings.Pet = "");
-        _pet = Ui.Chip("", () => { if (Settings.Pet == "") Settings.Pet = PetLayer.Characters[0].Id; });
+        _pet = Ui.Chip("", () =>
+        {
+            if (Settings.Pet == PetImage.Id) ImportPet();
+            else if (Settings.Pet == "") Settings.Pet = PetLayer.Characters[0].Id;
+        });
         _pet.Padding = new Thickness(6, 1, 10, 1);
         var previousPet = Ui.Chip("‹", () => StepPet(-1));
         var nextPet = Ui.Chip("›", () => StepPet(1));
@@ -136,6 +142,43 @@ sealed class AppearanceModule : IIslandModule
         if (dialog.ShowDialog() == true) Settings.BackgroundImage = dialog.FileName;
     }
 
+    /// <summary>
+    /// Escolhe a animação parada e, se quiser, a do clique, e importa fora da tela (GIF grande leva uns segundos).
+    /// Se não achar os olhos, ele entra assim mesmo, só sem olhar para o mouse.
+    /// </summary>
+    void ImportPet()
+    {
+        if (_importing) return;
+        static string? Pick(string title)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = title,
+                Filter = L.T("Animações e imagens") + "|*.gif;*.png",
+                InitialDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+            };
+            return dialog.ShowDialog() == true ? dialog.FileName : null;
+        }
+        if (Pick(L.T("Seu personagem: a animação parada")) is not { } still) return;
+        string? click = Pick(L.T("A animação do clique (opcional: Cancelar pula)"));
+        _importing = true;
+        Mark();
+        Task.Run(() => PetImage.Import(still, click)).ContinueWith(task =>
+        {
+            _importing = false;
+            if (task.Exception?.InnerException is { } error)
+            {
+                Mark();
+                string why = error is OutOfMemoryException ? L.T("o arquivo não é uma imagem que dê para abrir") : error.Message;   // GDI+ diz "sem memória" para arquivo ruim
+                MessageBox.Show(L.F("Não deu para importar: {0}", why), "Ilha", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            Settings.Pet = PetImage.Id;   // mesmo valor também avisa: a ilha recarrega a animação nova
+            if (task.Result.WithEyes == 0)
+                MessageBox.Show(L.T("Importado, mas não achei os olhos: ele aparece sem olhar para o mouse. Funciona com olhos escuros dentro do rosto."), "Ilha");
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
     static SolidColorBrush Fixed(int rgb) => Ui.Frozen(new SolidColorBrush(Ui.Rgb(rgb)));
 
     // Escolhido = aceso, na cor do texto com o texto na cor do fundo, como os botões ligados da aba Controles.
@@ -159,7 +202,8 @@ sealed class AppearanceModule : IIslandModule
         Ui.Light(_pet, Settings.Pet != "");
         var shown = PetLayer.Characters.FirstOrDefault(c => c.Id == Settings.Pet) ?? PetLayer.Characters[0];
         var name = Ui.Label(12, _pet.Foreground);
-        name.Text = L.T(shown.Name);
+        name.Text = _importing ? L.T("Importando…") : shown.Image && !PetImage.Exists ? L.T("Importar…") : L.T(shown.Name);
+        _pet.ToolTip = shown.Image ? L.T("Seu personagem: clique para importar uma animação (GIF ou PNG); os olhos dele seguem o mouse") : null;
         name.VerticalAlignment = VerticalAlignment.Center;
         _pet.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { PetLayer.Preview(shown.Id), name } };
         // O tema não acende (já está nas próprias cores): o atual ganha um contorno na cor do texto.

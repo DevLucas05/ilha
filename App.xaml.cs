@@ -59,6 +59,18 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Personagem próprio importado numa pasta de teste (não mexe no seu) e a folha com ele; quadros e quadros com
+        // olhos vão para folha.png.txt. Ilha.exe --pet-import pasta folha.png parado.gif [clique.gif]
+        if (e.Args is ["--pet-import", var petFolder, var petSheet, var still, .. var petClick])
+        {
+            PetImage.Folder = petFolder;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var (frames, withEyes) = PetImage.Import(still, petClick.FirstOrDefault());
+            System.IO.File.WriteAllText(petSheet + ".txt", $"{frames} quadros, {withEyes} com olhos, {watch.ElapsedMilliseconds} ms");
+            PetLayer.RenderSheet(petSheet);
+            Shutdown();
+            return;
+        }
         // Janela de Configurações inteira num PNG (com a ilha aberta, para a lista de abas). Ilha.exe --render-settings saida.png
         if (e.Args is ["--render-settings", var settingsOut])
         {

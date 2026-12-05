@@ -364,3 +364,14 @@ Broto	Sprout
 atento	alert
 Clique e ele reage; três cliques rápidos deixam tonto	Click and it reacts; three quick clicks make it dizzy
 Trocar de personagem	Change pet
+Próprio	Custom
+Importar…	Import…
+Importando…	Importing…
+Seu personagem: clique para importar uma animação (GIF ou PNG); os olhos dele seguem o mouse	Your own pet: click to import an animation (GIF or PNG); its eyes follow the mouse
+Animações e imagens	Animations and images
+Seu personagem: a animação parada	Your pet: the idle animation
+A animação do clique (opcional: Cancelar pula)	The click animation (optional: Cancel skips it)
+o arquivo não é uma imagem que dê para abrir	the file is not an image that can be opened
+Não deu para importar: {0}	Could not import: {0}
+A imagem está vazia (só fundo)	The image is empty (background only)
+Importado, mas não achei os olhos: ele aparece sem olhar para o mouse. Funciona com olhos escuros dentro do rosto.	Imported, but no eyes were found: it shows up without following the mouse. It works with dark eyes inside the face.
