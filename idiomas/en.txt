@@ -105,8 +105,6 @@ Música (SMTC) indisponível: {0}	Music (SMTC) unavailable: {0}
 Saída de áudio padrão encontrada	Default audio output found
 Sem saída de áudio padrão	No default audio output
 OCR: nenhum idioma instalado no Windows	OCR: no language installed in Windows
-Notificações: acesso permitido	Notifications: access allowed
-Notificações: sem acesso (Privacidade e segurança › Notificações)	Notifications: no access (Privacy & security › Notifications)
 NVIDIA App: atalhos de gravação lidos	NVIDIA App: recording shortcuts read
 NVIDIA App não encontrada (a gravação fica de fora)	NVIDIA App not found (recording is unavailable)
 Claude Code: {0} hooks da Ilha no settings.json	Claude Code: {0} Ilha hooks in settings.json
@@ -133,11 +131,6 @@ Nova nota…	New note…
 Clique para copiar	Click to copy
 Apagar	Delete
 Nenhuma nota ainda.	No notes yet.
-Nenhuma notificação	No notifications
-Sem acesso às notificações: Configurações do Windows › Privacidade e segurança › Notificações	No access to notifications: Windows Settings › Privacy & security › Notifications
-Dispensar {0}	Dismiss {0}
-agora	now
-dd/MM	MM/dd
 Ações rápidas	Quick actions
 Recorte	Snip
 Tela inteira	Full screen
@@ -308,7 +301,6 @@ Início	Home
 Ferramentas	Tools
 Controles	Controls
 Notas	Notes
-Avisos	Notifications
 Prateleira	Shelf
 Clima	Weather
 Céu limpo	Clear sky

@@ -3,7 +3,6 @@ using System.Windows;
 using Microsoft.Win32;
 using Windows.Media.Control;
 using Windows.Media.Ocr;
-using Windows.UI.Notifications.Management;
 
 namespace Ilha;
 
@@ -48,8 +47,6 @@ static class Diagnostics
         list.Add(CoreAudio.DefaultMeter() != null ? (true, L.T("Saída de áudio padrão encontrada")) : (false, L.T("Sem saída de áudio padrão")));
         var ocr = OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag).ToList();
         list.Add(ocr.Count > 0 ? (true, "OCR: " + string.Join(", ", ocr)) : (false, L.T("OCR: nenhum idioma instalado no Windows")));
-        list.Add(UserNotificationListener.Current.GetAccessStatus() == UserNotificationListenerAccessStatus.Allowed
-            ? (true, L.T("Notificações: acesso permitido")) : (false, L.T("Notificações: sem acesso (Privacidade e segurança › Notificações)")));
         list.Add(Nvidia.Available ? (true, L.T("NVIDIA App: atalhos de gravação lidos")) : (null, L.T("NVIDIA App não encontrada (a gravação fica de fora)")));
         int hooks = ClaudeHooks();
         list.Add(hooks >= 6 ? (true, L.F("Claude Code: {0} hooks da Ilha no settings.json", hooks)) : (hooks > 0 ? false : null, hooks > 0 ? L.F("Claude Code: só {0} de 6 hooks da Ilha", hooks) : L.T("Claude Code: hooks da Ilha não instalados")));

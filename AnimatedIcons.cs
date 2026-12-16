@@ -267,37 +267,3 @@ sealed class HeartIcon : MorphIcon
         }
     }
 }
-
-/// <summary>Sino que balança e ganha um pontinho vermelho: notificação nova.</summary>
-sealed class BellIcon : MorphIcon
-{
-    readonly RotateTransform _swing = new(0, 20, 6);
-    readonly ScaleTransform _dot = new(0, 0, 29, 10);
-
-    public BellIcon(double size, Brush brush) : base(size)
-    {
-        var bell = new Canvas { RenderTransform = _swing };
-        bell.Children.Add(Stroke("M28 16a8 8 0 00-16 0c0 8-4 10-4 10h24s-4-2-4-10", brush, 2.5));
-        bell.Children.Add(Stroke("M17.5 30a3 3 0 005 0", brush, 2.5));
-        Canvas.Children.Add(bell);
-        Canvas.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = Ui.Red, RenderTransform = _dot, Margin = new Thickness(24.5, 5.5, 0, 0) });
-    }
-
-    /// <summary>Toca: balança e mostra o pontinho.</summary>
-    public void Ring()
-    {
-        var dot = new DoubleAnimationUsingKeyFrames { Duration = Time(400) };
-        dot.KeyFrames.Add(new EasingDoubleKeyFrame(1.3, KeyTime.FromPercent(0.6), Ease));
-        dot.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromPercent(1), Ease));
-        _dot.BeginAnimation(ScaleTransform.ScaleXProperty, dot);
-        _dot.BeginAnimation(ScaleTransform.ScaleYProperty, dot);
-        if (!Ui.Motion) return;
-        var swing = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(600) };
-        double[] angles = [8, -8, 6, -6, 3, 0];
-        for (int i = 0; i < angles.Length; i++) swing.KeyFrames.Add(new LinearDoubleKeyFrame(angles[i], KeyTime.FromPercent((i + 1) / (double)angles.Length)));
-        _swing.BeginAnimation(RotateTransform.AngleProperty, swing);
-    }
-
-    /// <summary>Sem pendências: some o pontinho.</summary>
-    public void Clear() => To(_dot, ScaleTransform.ScaleXProperty, 0, 150);
-}
