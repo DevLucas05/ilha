@@ -1,20 +1,58 @@
+<div align="center">
+
+<img src="ilha.ico" width="96" alt="Ícone da Ilha">
+
 # Ilha
 
-"Dynamic Island" para Windows: um entalhe preto no topo da tela que abre com o cursor em cima ou com um clique.
+**A "Dynamic Island" que faltava no Windows.**
 
-Cada função é um módulo (`Modules/`, interface `IIslandModule`). A compacta mostra o de maior prioridade:
+Um entalhe discreto no topo da tela que mostra o que está acontecendo agora
+e abre quando você passa o mouse.
 
-| Módulo | Compacta | Aberta |
-| --- | --- | --- |
-| Música (SMTC, qualquer player) | capa + ondinha enquanto toca | capa, título, artista, progresso, voltar/play/pular |
-| Claude Code (hooks) | sessão que precisa de você / terminou | uma linha por sessão |
-| Timer | contagem e "Acabou" | 1/5/15/25 min, +1 min, pausar, cancelar |
-| Microfone e câmera | ponto laranja/verde + app | quem está usando |
-| Bluetooth | — | bateria dos conectados |
-| Sistema | — | % de CPU e RAM |
-| Volume | nível por 1,5 s a cada mudança | — |
+![Windows 10 e 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![.NET 8](https://img.shields.io/badge/.NET-8-512BD4)
+![WPF](https://img.shields.io/badge/interface-WPF-2b2b2b)
+![Idiomas](https://img.shields.io/badge/idiomas-PT%20%7C%20EN-2ea44f)
 
-A ilha some com jogo, vídeo ou apresentação em tela cheia, arrasta com o mouse e lembra a posição.
+</div>
+
+## Como funciona
+
+- **Fechada**, mostra só o mais importante do momento: a música, o timer, um download, o volume.
+- **Aberta**, vira um painel com abas. Abre com o cursor em cima ou com um clique, que a mantém aberta.
+- **Nunca interrompe:** não abre sozinha e some com jogo, vídeo ou apresentação em tela cheia.
+- `Ctrl+Alt+O` abre a ilha de qualquer lugar. Dá para arrastá-la, e ela lembra a posição.
+
+## O que ela faz
+
+| | |
+| --- | --- |
+| 🎵 **Música** | Capa, progresso, controles e letra de qualquer player do Windows |
+| 🎧 **Player próprio** | Arquivos do computador, Spotify, YouTube Music e Deezer |
+| ⏱️ **Tempo** | Timer, Pomodoro, cronômetro e alarme |
+| 🤖 **Claude Code** | Status de cada sessão, Permitir/Negar pela ilha e um agente para conversar |
+| ✂️ **Ações rápidas** | Recorte e print da tela, texto da imagem (OCR), leitor de QR e conta-gotas |
+| 📋 **Ferramentas** | Histórico da área de transferência e ferramentas de texto |
+| 📦 **Prateleira** | Solte arquivos na ilha para zipar, compartilhar, converter ou levar a outro app |
+| 🎛️ **Controles** | Volume por programa, Wi-Fi, Bluetooth, não perturbe, bloquear e desligar |
+| 🌦️ **Clima** | Agora, as próximas 12 horas e um conselho |
+| 📝 **Notas e apps** | Notas rápidas e um dock com seus programas |
+| 💻 **Sistema** | CPU, GPU, RAM, bateria do Bluetooth, downloads, microfone e câmera em uso |
+
+## Do seu jeito
+
+Temas claros e escuros, vidro, cor sólida ou foto de fundo, fontes, efeitos e um personagem que reage ao que
+acontece. São oito prontos, ou você importa o seu.
+
+<div align="center">
+<img src="docs/personagens.png" width="620" alt="Os oito personagens da Ilha, cada um com oito expressões">
+</div>
+
+## Privacidade
+
+Não precisa de conta. A internet é usada só pelo que depende dela: o clima
+([Open-Meteo](https://open-meteo.com)), as letras ([LRCLIB](https://lrclib.net), que recebe título, artista e
+duração da música), os sites do player e o agente do Claude Code.
 
 ## Rodar em desenvolvimento
 
@@ -73,3 +111,7 @@ O Codex não tem hooks como o Claude Code, mas chama um programa ao fim de cada 
 ```toml
 notify = ["C:/Users/<usuário>/AppData/Local/Programs/Ilha/Ilha.exe", "--codex-notify"]
 ```
+
+## Inspiração
+
+A ideia vem da Dynamic Island do iPhone e do [Atoll](https://github.com/Ebullioscopic/Atoll), para macOS.
