@@ -13,6 +13,7 @@ sealed class SystemModule : IIslandModule
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     GpuCounter? _gpuCounter;   // aberto na primeira vez que os números aparecem: o PDH ocupa ~8 MB
     bool _gpuTried;
+    int _cpuShown = -1, _gpuShown = -1, _ramShown = -1;
     (ulong Idle, ulong Total) _last = Native.CpuTimes();
 
     public FrameworkElement CompactView { get; } = new Grid();   // nunca vai para a ilha compacta
@@ -40,7 +41,8 @@ sealed class SystemModule : IIslandModule
     void Update()
     {
         var now = Native.CpuTimes();
-        _cpu.Text = $"CPU {CpuPercent(_last, now)}%";
+        int cpu = CpuPercent(_last, now);
+        if (cpu != _cpuShown) { _cpuShown = cpu; _cpu.Text = $"CPU {cpu}%"; }   // texto novo só quando o número muda
         _last = now;
         if (!_gpuTried)
         {
@@ -48,8 +50,9 @@ sealed class SystemModule : IIslandModule
             _gpuCounter = GpuCounter.TryOpen();
             _gpu.Visibility = _gpuCounter == null ? Visibility.Collapsed : Visibility.Visible;
         }
-        if (_gpuCounter?.Read() is { } gpu) _gpu.Text = $"GPU {gpu}%";
-        _ram.Text = $"RAM {Native.MemoryLoad()}%";
+        if (_gpuCounter?.Read() is { } gpu && gpu != _gpuShown) { _gpuShown = gpu; _gpu.Text = $"GPU {gpu}%"; }
+        int ram = Native.MemoryLoad();
+        if (ram != _ramShown) { _ramShown = ram; _ram.Text = $"RAM {ram}%"; }
     }
 
     // Parte do tempo em que a CPU não ficou ociosa entre duas leituras.
@@ -86,18 +89,18 @@ sealed class SystemModule : IIslandModule
             if (PdhCollectQueryData(_query) != 0) return null;
             uint size = 0;
             if (PdhGetFormattedCounterArray(_counter, PDH_FMT_DOUBLE, ref size, out _, IntPtr.Zero) != PDH_MORE_DATA) return null;
-            var buffer = Marshal.AllocHGlobal((int)size);
-            try
-            {
-                if (PdhGetFormattedCounterArray(_counter, PDH_FMT_DOUBLE, ref size, out uint count, buffer) != 0) return null;
-                double sum = 0;
-                // PDH_FMT_COUNTERVALUE_ITEM_W em 64 bits: nome (8) + status (4) + alinhamento (4) + double (8).
-                for (int i = 0; i < count; i++)
-                    sum += BitConverter.Int64BitsToDouble(Marshal.ReadInt64(buffer, i * 24 + 16));
-                return (int)Math.Round(Math.Min(100, sum));
-            }
-            finally { Marshal.FreeHGlobal(buffer); }
+            // Buffer reaproveitado (só cresce): sem AllocHGlobal a cada 2 s.
+            if (size > _cap) { if (_buffer != IntPtr.Zero) Marshal.FreeHGlobal(_buffer); _buffer = Marshal.AllocHGlobal((int)(_cap = size + size / 4)); }
+            if (PdhGetFormattedCounterArray(_counter, PDH_FMT_DOUBLE, ref size, out uint count, _buffer) != 0) return null;
+            double sum = 0;
+            // PDH_FMT_COUNTERVALUE_ITEM_W em 64 bits: nome (8) + status (4) + alinhamento (4) + double (8).
+            for (int i = 0; i < count; i++)
+                sum += BitConverter.Int64BitsToDouble(Marshal.ReadInt64(_buffer, i * 24 + 16));
+            return (int)Math.Round(Math.Min(100, sum));
         }
+
+        IntPtr _buffer;
+        uint _cap;
 
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhOpenQuery(string? source, IntPtr userData, out IntPtr query);
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhAddEnglishCounter(IntPtr query, string path, IntPtr userData, out IntPtr counter);

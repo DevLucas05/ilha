@@ -137,9 +137,10 @@ sealed class ClaudeModule : IIslandModule
     void Update()
     {
         var sessions = Read();
-        string now = string.Join(";", sessions.Select(s => $"{s.Agent}:{s.Project}:{s.State}:{IsRecent(s)}"));
-        if (now == _last) return;
-        _last = now;
+        _key.Clear();
+        foreach (var s in sessions) _key.Append(s.Agent).Append(':').Append(s.Project).Append(':').Append(s.State).Append(':').Append(IsRecent(s)).Append(';');
+        if (_key.Length == _last.Length && _key.Equals(_last.AsSpan())) return;
+        _last = _key.ToString();
 
         _rows.Children.Clear();
         foreach (var s in sessions)
@@ -188,28 +189,44 @@ sealed class ClaudeModule : IIslandModule
 
     static Brush ColorOf(string state) => state switch { "waiting" => Waiting, "working" => Working, _ => Done };
 
-    static List<Session> Read()
+    // Arquivo que não mudou desde a última leitura (mesma hora de gravação) não é relido nem realocado.
+    readonly Dictionary<string, (DateTime At, Session? S)> _cache = [];
+    readonly HashSet<string> _present = [];
+    readonly System.Text.StringBuilder _key = new();
+
+    List<Session> Read()
     {
         var list = new List<Session>();
-        if (!Directory.Exists(Dir)) return list;
+        if (!Directory.Exists(Dir)) { _cache.Clear(); return list; }
+        _present.Clear();
         foreach (var file in Directory.EnumerateFiles(Dir, "*.txt"))
         {
             try
             {
                 var at = File.GetLastWriteTime(file);
+                _present.Add(file);
+                if (_cache.TryGetValue(file, out var hit) && hit.At == at && DateTime.Now - at <= (hit.S?.Agent == "Codex" ? CodexStale : Stale))
+                {
+                    if (hit.S != null) list.Add(hit.S);
+                    continue;
+                }
                 // Sessão que morreu sem SessionEnd (terminal fechado na marra): some depois de 12 h. O Codex não avisa
                 // o fim da sessão: o "terminou" dele some em 10 min.
                 bool codex = System.IO.Path.GetFileName(file).StartsWith("codex-", StringComparison.Ordinal);
-                if (DateTime.Now - at > (codex ? CodexStale : Stale)) { File.Delete(file); continue; }
+                if (DateTime.Now - at > (codex ? CodexStale : Stale)) { File.Delete(file); _present.Remove(file); continue; }
                 var lines = File.ReadAllLines(file);
-                if (lines.Length == 0) continue;
+                if (lines.Length == 0) { _cache[file] = (at, null); continue; }
                 string cwd = lines.Length > 1 ? lines[1] : "";
                 string project = System.IO.Path.GetFileName(cwd.TrimEnd('\\', '/'));
-                list.Add(new Session(lines[0], project.Length > 0 ? project : L.T("sessão"), at, codex ? "Codex" : "Claude"));
+                var session = new Session(lines[0], project.Length > 0 ? project : L.T("sessão"), at, codex ? "Codex" : "Claude");
+                _cache[file] = (at, session);
+                list.Add(session);
             }
             catch (IOException) { /* o hook está escrevendo agora: lê no próximo segundo */ }
         }
-        return list.OrderBy(s => s.Project).ToList();
+        if (_cache.Count > _present.Count)
+            foreach (var gone in _cache.Keys.Where(k => !_present.Contains(k)).ToList()) _cache.Remove(gone);   // só quando um arquivo some
+        return list.Count > 1 ? list.OrderBy(s => s.Project).ToList() : list;
     }
 
     static Ellipse Dot(Brush? color = null) =>

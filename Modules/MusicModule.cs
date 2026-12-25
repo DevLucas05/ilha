@@ -48,6 +48,9 @@ sealed class MusicModule : IIslandModule
     readonly WrapPanel _players = new() { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
     string? _pinned;          // AUMID do player escolhido; null = automático (segue o que toca)
     string _playerKeys = "";  // refaz os botões de player só quando a lista muda
+    readonly System.Text.StringBuilder _keyBuilder = new();
+    long _lastSec = -1, _lastLenSec = -1;   // textos de tempo só mudam a cada segundo inteiro
+    int _lastArc = -1;                      // anel do disco: 1/120 de volta, abaixo disso o olho não vê
     string _track = "";
     GlobalSystemMediaTransportControlsSessionManager? _manager;
     Session? _session;
@@ -187,11 +190,20 @@ sealed class MusicModule : IIslandModule
     // Mais de um player aberto: botões para escolher qual a ilha segue ("Automático" = o que estiver tocando).
     void ShowPlayers(IReadOnlyList<Session> sessions)
     {
+        // Chamado a cada 1 s: a chave é montada num StringBuilder reaproveitado e a lista de ids só nasce se mudou.
+        _keyBuilder.Clear();
+        bool pinnedAlive = _pinned == null;
+        foreach (var s in sessions)
+        {
+            string id = s.SourceAppUserModelId;
+            if (id == _pinned) pinnedAlive = true;
+            _keyBuilder.Append(id).Append('|');
+        }
+        if (!pinnedAlive) _pinned = null;   // o escolhido fechou: volta ao automático
+        _keyBuilder.Append('#').Append(_pinned);
+        if (_keyBuilder.Length == _playerKeys.Length && _keyBuilder.Equals(_playerKeys.AsSpan())) return;
+        _playerKeys = _keyBuilder.ToString();
         var ids = sessions.Select(s => s.SourceAppUserModelId).Distinct().ToList();
-        if (_pinned != null && !ids.Contains(_pinned)) _pinned = null;   // o escolhido fechou: volta ao automático
-        string keys = string.Join("|", ids) + "#" + _pinned;
-        if (keys == _playerKeys) return;
-        _playerKeys = keys;
         _players.Children.Clear();
         _players.Visibility = ids.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         if (ids.Count < 2) return;
@@ -400,7 +412,8 @@ sealed class MusicModule : IIslandModule
 
     void ShowLyrics(TimeSpan at)
     {
-        int i = _lyrics.FindLastIndex(l => l.At <= at);
+        int i = _lyrics.Count - 1;
+        while (i >= 0 && _lyrics[i].At > at) i--;   // sem closure: roda 4 vezes por segundo
         _lyricsView.Visibility = _lyrics.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         string now = i >= 0 ? _lyrics[i].Line : "", next = i + 1 < _lyrics.Count ? _lyrics[i + 1].Line : "";
         if (_lyricNow.Text != now) _lyricNow.Text = now.Length > 0 ? now : "♪";
@@ -419,12 +432,16 @@ sealed class MusicModule : IIslandModule
     void UpdateProgress()
     {
         var length = _end - _start;
-        if (length <= TimeSpan.Zero) { _progress.Value = 0; _elapsed.Text = _remaining.Text = ""; return; }
+        if (length <= TimeSpan.Zero) { _progress.Value = 0; _elapsed.Text = _remaining.Text = ""; _lastSec = _lastLenSec = -1; return; }
         var at = Interpolate(_pos, _posAt, DateTimeOffset.Now, _playing, _end) - _start;
         at = TimeSpan.FromTicks(Math.Clamp(at.Ticks, 0, length.Ticks));
         _progress.Value = at / length;
-        _vinylRing.Data = Ui.Arc(at / length, 24, 2);
+        int arc = (int)(at / length * 120);
+        if (arc != _lastArc) { _lastArc = arc; _vinylRing.Data = Ui.Arc(at / length, 24, 2); }
         ShowLyrics(at + _start);
+        long sec = (long)at.TotalSeconds, lenSec = (long)length.TotalSeconds;
+        if (sec == _lastSec && lenSec == _lastLenSec) return;
+        (_lastSec, _lastLenSec) = (sec, lenSec);
         _elapsed.Text = Ui.Clock(at);
         _remaining.Text = "-" + Ui.Clock(length - at);
     }

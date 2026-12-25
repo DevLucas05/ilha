@@ -52,8 +52,12 @@ sealed class VolumeModule : IIslandModule, CoreAudio.IAudioEndpointVolumeCallbac
     void BindDefaultDevice()
     {
         CoreAudio.DefaultChanged();   // o pico (aura, brilho, onda) passa a ler a saída nova
-        try { _endpoint?.UnregisterControlChangeNotify(this); } catch (COMException) { }
-        _endpoint = null;
+        if (_endpoint != null)
+        {
+            // Objeto próprio deste Activate, guardado só aqui: soltar já em vez de deixar para o finalizador.
+            try { _endpoint.UnregisterControlChangeNotify(this); Marshal.FinalReleaseComObject(_endpoint); } catch (Exception) { }
+            _endpoint = null;
+        }
         if (_devices.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return;   // sem saída de áudio
         var iid = typeof(CoreAudio.IAudioEndpointVolume).GUID;
         if (device.Activate(ref iid, 1 /* CLSCTX_INPROC_SERVER */, IntPtr.Zero, out var endpoint) != 0) return;
@@ -177,32 +181,88 @@ static class CoreAudio
         return device.Activate(ref iid, 1, IntPtr.Zero, out var meter) == 0 ? (IAudioMeterInformation)meter : null;
     }
 
-    // Um leitor só do pico para a aura, o brilho, o personagem e a ondinha da música (cada um pede 30 vezes por
-    // segundo): a menos de 25 ms da última leitura devolve a mesma. O medidor é pego de novo quando a saída padrão
-    // muda (DefaultChanged, pelo aviso que o VolumeModule recebe do Windows) ou falha; sem saída, tenta a cada 3 s.
-    // ponytail: na thread da UI como o resto do CoreAudio; thread própria se o Audiosrv voltar a travar a ilha
-    static IAudioMeterInformation? _meter;
-    static long _peakAt, _meterAt;
-    static float _peak;
+    // Um leitor só do pico para a aura, o brilho, o personagem e a ondinha da música (cada um pede até 30 vezes por
+    // segundo). A leitura COM (GetPeakValue, e pegar o medidor de novo) roda numa thread própria: Peak() só devolve a
+    // última leitura e, passados 25 ms, pede outra, sem esperar. Assim o Audiosrv lento ou reiniciando não trava a
+    // thread da interface. A thread só acorda a pedido: ninguém pedindo (aura desligada, música parada), zero leituras.
+    // Silêncio há mais de 1 s: uma leitura a cada 100 ms em vez de 25 (o som voltando aparece em até ~130 ms).
+    // O medidor é pego de novo quando a saída padrão muda (DefaultChanged, pelo aviso que o VolumeModule recebe do
+    // Windows) ou falha; sem saída, tenta a cada 3 s.
+    static readonly AutoResetEvent _peakWanted = new(false);
+    static Thread? _peakThread;
+    static volatile float _peak;
+    static volatile bool _meterStale;
+    static long _readAt;            // última leitura da thread (Volatile)
+    static long _peakAt, _loudAt;   // só de quem chama Peak (a thread da UI)
 
-    /// <summary>Pico da saída padrão agora (0 a 1); 0 sem saída de áudio.</summary>
+    /// <summary>Pico da saída padrão agora (0 a 1); 0 sem saída de áudio. Não bloqueia: devolve a última leitura.</summary>
     public static float Peak()
     {
         long now = Environment.TickCount64;
-        if (now - _peakAt < 25) return _peak;
-        _peakAt = now;
-        if (_meter == null && now - _meterAt > 3000)
+        // Leitura parada há mais de 0,5 s (ninguém pedia, ou o serviço de áudio travou a thread): 0, para a aura não
+        // ficar acesa no último pico.
+        float peak = now - Volatile.Read(ref _readAt) > 500 ? 0 : _peak;
+        if (peak > 0.001f) _loudAt = now;
+        if (now - _peakAt >= (now - _loudAt > 1000 ? 90 : 25))   // 90, não 100: a aura parada pede a cada ~100 ms
         {
-            _meterAt = now;
-            try { _meter = DefaultMeter(); }
-            catch (COMException) { _meter = null; }   // serviço de áudio reiniciando
+            _peakAt = now;
+            if (_peakThread == null)
+            {
+                _peakThread = new Thread(PeakLoop) { IsBackground = true, Name = "Ilha pico de áudio" };
+                _peakThread.SetApartmentState(ApartmentState.MTA);   // objetos da Core Audio são livres de thread: sem marshaling
+                _peakThread.Start();
+            }
+            _peakWanted.Set();
         }
-        if (_meter == null || _meter.GetPeakValue(out _peak) != 0) { _peak = 0; _meter = null; }
-        return _peak;
+        return peak;
     }
 
-    /// <summary>A saída padrão mudou (fone conectado): o próximo Peak pega o medidor dela.</summary>
-    public static void DefaultChanged() => (_meter, _meterAt) = (null, 0);
+    // Dona do enumerador e do medidor dela (nenhum dos dois sai desta thread). Vive o processo todo, parada no evento.
+    static void PeakLoop()
+    {
+        IMMDeviceEnumerator? devices = null;
+        IAudioMeterInformation? meter = null;
+        long meterAt = 0;
+        while (true)
+        {
+            _peakWanted.WaitOne();
+            float peak = 0;
+            try
+            {
+                long now = Environment.TickCount64;
+                if (_meterStale) { _meterStale = false; ReleaseMeter(ref meter); meterAt = 0; }
+                if (meter == null && now - meterAt > 3000)
+                {
+                    meterAt = now;
+                    devices ??= (IMMDeviceEnumerator)new MMDeviceEnumerator();
+                    if (devices.GetDefaultAudioEndpoint(0, 1, out var device) == 0)
+                    {
+                        var iid = typeof(IAudioMeterInformation).GUID;
+                        if (device.Activate(ref iid, 1, IntPtr.Zero, out var m) == 0) meter = (IAudioMeterInformation)m;
+                    }
+                    else devices = null;   // sem saída ou serviço de áudio reiniciando: a próxima tentativa cria outro
+                }
+                if (meter != null && meter.GetPeakValue(out peak) != 0) { peak = 0; ReleaseMeter(ref meter); }
+            }
+            catch (Exception) { peak = 0; ReleaseMeter(ref meter); devices = null; }   // tenta de novo em 3 s; a thread não morre
+            _peak = peak;
+            Volatile.Write(ref _readAt, Environment.TickCount64);
+        }
+    }
+
+    // O medidor vem de um Activate só desta thread (objeto próprio, RCW só aqui): soltar já, sem esperar o GC.
+    static void ReleaseMeter(ref IAudioMeterInformation? meter)
+    {
+        if (meter != null) try { Marshal.FinalReleaseComObject(meter); } catch (Exception) { }
+        meter = null;
+    }
+
+    /// <summary>A saída padrão mudou (fone conectado): o próximo Peak pega o medidor dela, e Apps o mixer dela.</summary>
+    public static void DefaultChanged()
+    {
+        _meterStale = true;
+        _manager = null;
+    }
 
     // ---- sessões de áudio por programa (audiopolicy.h): mixer por app e volume do player
 
@@ -264,19 +324,34 @@ static class CoreAudio
     /// <summary>Programas com som na saída padrão, agrupados por processo; sessões expiradas ficam de fora.</summary>
     public static List<AppAudio> Apps()
     {
-        if (!DefaultDevice(out var device)) return [];
-        var sessions = Sessions(device).ToList();
+        var manager = SessionManager();
+        if (manager == null) return [];
+        List<(uint Pid, string Name, string Process, ISimpleAudioVolume Volume)> sessions;
+        try { sessions = Sessions(manager).ToList(); }
+        catch (Exception) { _manager = null; throw; }   // proxy desconectado (Audiosrv reiniciou): o próximo Apps ativa outro
         // Só os nomes dos PIDs de agora ficam guardados: o Windows reaproveita o PID de quem fechou.
         foreach (var gone in Names.Keys.Where(pid => !sessions.Any(s => s.Pid == pid)).ToList()) Names.Remove(gone);
         return sessions.GroupBy(s => s.Name).Select(g => new AppAudio(g.Key, g.First().Process, g.Select(s => s.Volume).ToList())).OrderBy(a => a.Name).ToList();
     }
 
-    // Sessões vivas de um dispositivo, com o nome do programa (expiradas ficam de fora).
-    static IEnumerable<(uint Pid, string Name, string Process, ISimpleAudioVolume Volume)> Sessions(IMMDevice device)
+    // Gerenciador de sessões da saída padrão, guardado: o mixer (2 s) e o player (1 s) pegavam a saída e ativavam um
+    // novo a cada leitura, duas idas ao serviço de áudio. Refeito quando a saída muda (DefaultChanged) ou falha.
+    // Só na thread da UI, como Apps.
+    static IAudioSessionManager2? _manager;
+
+    static IAudioSessionManager2? SessionManager()
     {
+        if (_manager != null) return _manager;
+        if (!DefaultDevice(out var device)) return null;
         var iid = typeof(IAudioSessionManager2).GUID;
-        if (device.Activate(ref iid, 1, IntPtr.Zero, out var manager) != 0) yield break;
-        if (((IAudioSessionManager2)manager).GetSessionEnumerator(out var sessions) != 0) yield break;
+        return _manager = device.Activate(ref iid, 1, IntPtr.Zero, out var manager) == 0 ? (IAudioSessionManager2)manager : null;
+    }
+
+    // Sessões vivas da saída padrão, com o nome do programa (expiradas ficam de fora). A lista é sempre pedida de novo:
+    // o enumerador é uma foto das sessões daquele momento.
+    static IEnumerable<(uint Pid, string Name, string Process, ISimpleAudioVolume Volume)> Sessions(IAudioSessionManager2 manager)
+    {
+        if (manager.GetSessionEnumerator(out var sessions) != 0) { _manager = null; yield break; }   // serviço de áudio reiniciou
         sessions.GetCount(out int count);
         for (int i = 0; i < count; i++)
         {

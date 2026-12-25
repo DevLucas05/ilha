@@ -12,30 +12,62 @@ namespace Ilha;
 /// estações). Cada quadro da ilha custa quase o mesmo ao driver de vídeo, seja qual for o tamanho da mudança (janela
 /// transparente: a superfície da placa é travada e copiada de volta), e com um relógio por efeito os passos
 /// desalinhados viravam quadros separados (~76 por segundo com música tocando, no --profile). Aqui todos mudam no
-/// mesmo passo e o WPF desenha uma vez. O passo é o mais curto que alguém pediu; cada um recebe os segundos desde o
-/// passo anterior, então anda na mesma velocidade em qualquer ritmo.
+/// mesmo passo e o WPF desenha uma vez. O relógio bate no passo mais curto que alguém pediu, mas cada efeito só roda
+/// no passo dele (sempre numa batida do relógio, então nunca vira quadro separado): as estações a 15 por segundo e o
+/// vidro a 10 não rodam a 30 só porque a música pediu 30. Cada um recebe os segundos desde o passo anterior dele, então
+/// anda na mesma velocidade em qualquer ritmo.
 /// </summary>
 static class Frames
 {
     public static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(33);
 
-    static readonly DispatcherTimer Timer = new();
-    static readonly Dictionary<object, (Action<double> Frame, TimeSpan Every)> Running = [];
-    static readonly Stopwatch Clock = Stopwatch.StartNew();
-    static Action<double>[] _frames = [];
-    static double _last;
-
-    static Frames() => Timer.Tick += (_, _) =>
+    sealed class Entry
     {
-        double now = Clock.Elapsed.TotalSeconds, dt = Math.Min(now - _last, 0.25);
-        _last = now;
-        foreach (var frame in _frames) frame(dt);   // cópia: um efeito pode ligar ou desligar outro no meio
-    };
+        public required Action<double> Frame;
+        public double Every, Waited;   // segundos
+    }
 
-    /// <summary>Liga <paramref name="owner"/> (ou só muda o passo que ele pede).</summary>
+    static readonly DispatcherTimer Timer = new();
+    static readonly Dictionary<object, Entry> Running = [];
+    static readonly Stopwatch Clock = Stopwatch.StartNew();
+    static Entry[] _entries = [];
+    static double _last, _tick;
+
+    static Frames()
+    {
+        Timer.Tick += (_, _) =>
+        {
+            double now = Clock.Elapsed.TotalSeconds, dt = now - _last;
+            _last = now;
+            foreach (var e in _entries)   // cópia: um efeito pode ligar ou desligar outro no meio
+            {
+                e.Waited += dt;
+                if (!Due(e.Waited, e.Every, _tick)) continue;
+                double waited = Math.Min(e.Waited, 0.25);
+                e.Waited = 0;
+                e.Frame(waited);
+            }
+        };
+        // Relógio a 30: quem pede 15 roda a cada 2 batidas, quem pede 10 a cada 3, quem pede 30 em todas; relógio a
+        // 15 com alguém pedindo 10 roda a 15 (nunca mais devagar que o pedido).
+        Debug.Assert(!Due(0.033, 0.066, 0.033) && Due(0.066, 0.066, 0.033));
+        Debug.Assert(!Due(0.066, 0.1, 0.033) && Due(0.099, 0.1, 0.033) && Due(0.033, 0.033, 0.033));
+        Debug.Assert(Due(0.066, 0.1, 0.066));
+    }
+
+    /// <summary>Roda agora, a não ser que esperar mais uma batida ainda caiba no passo pedido.</summary>
+    static bool Due(double waited, double every, double tick) => waited + tick > every + 0.001;
+
+    /// <summary>Liga <paramref name="owner"/> (ou só muda o passo que ele pede). Ligando, roda na próxima batida.</summary>
     public static void Run(object owner, Action<double> frame, TimeSpan every)
     {
-        Running[owner] = (frame, every);
+        if (Running.TryGetValue(owner, out var e))
+        {
+            e.Frame = frame;
+            if (e.Every == every.TotalSeconds) return;
+            e.Every = every.TotalSeconds;
+        }
+        else Running[owner] = new Entry { Frame = frame, Every = every.TotalSeconds, Waited = every.TotalSeconds };
         Update();
     }
 
@@ -46,10 +78,13 @@ static class Frames
 
     static void Update()
     {
-        _frames = Running.Values.Select(r => r.Frame).ToArray();
-        if (_frames.Length == 0) { Timer.Stop(); return; }
-        var every = Running.Values.Min(r => r.Every);
-        if (Timer.Interval != every) Timer.Interval = every;
+        _entries = [.. Running.Values];
+        if (_entries.Length == 0) { Timer.Stop(); return; }
+        double every = double.MaxValue;
+        foreach (var e in _entries) every = Math.Min(every, e.Every);
+        var interval = TimeSpan.FromSeconds(every);
+        _tick = every;
+        if (Timer.Interval != interval) Timer.Interval = interval;
         if (!Timer.IsEnabled) { _last = Clock.Elapsed.TotalSeconds; Timer.Start(); }
     }
 }

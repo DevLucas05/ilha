@@ -20,6 +20,7 @@ sealed class SeasonLayer : Canvas
     sealed class Particle
     {
         public required Shape Shape;
+        public required MatrixTransform Move;
         public double X, Y, Vx, Vy, Spin, Angle, Phase;
     }
 
@@ -28,6 +29,7 @@ sealed class SeasonLayer : Canvas
     bool _running;
     readonly List<Particle> _particles = [];
     Season _season;
+    Action<double>? _step;
     double _t;
 
     static SeasonLayer()
@@ -61,7 +63,7 @@ sealed class SeasonLayer : Canvas
         Children.Clear();
         _particles.Clear();
         for (int i = 0; i < 9; i++) Add(spread: true);
-        Frames.Run(this, Step, Every);   // 15 por segundo, no mesmo passo do brilho (Frames)
+        Frames.Run(this, _step ??= Step, Every);   // 15 por segundo, numa batida do relógio dos quadros (Frames)
     }
 
     void Add(bool spread)
@@ -70,24 +72,28 @@ sealed class SeasonLayer : Canvas
         Shape shape = _season switch
         {
             Season.Winter => new Ellipse { Width = 3, Height = 3, Fill = Brushes.White },
-            Season.Autumn => new Path { Data = Geometry.Parse("M0 3 C2 0 6 0 8 3 C6 6 2 6 0 3 Z"), Fill = new SolidColorBrush(Leaf()) },
-            Season.Spring => new Ellipse { Width = 5, Height = 3, Fill = new SolidColorBrush(Color.FromRgb(0xFF, 0xB7, 0xD5)) },
-            _ => new Path { Data = Geometry.Parse("M3 0 L3.7 2.3 L6 3 L3.7 3.7 L3 6 L2.3 3.7 L0 3 L2.3 2.3 Z"), Fill = new SolidColorBrush(Color.FromRgb(0xFF, 0xD6, 0x6A)) },
+            Season.Autumn => new Path { Data = LeafShape, Fill = Leaves[Dice.Next(Leaves.Length)] },
+            Season.Spring => new Ellipse { Width = 5, Height = 3, Fill = Petal },
+            _ => new Path { Data = Sparkle, Fill = Gold },
         };
         shape.RenderTransformOrigin = new Point(0.5, 0.5);
-        shape.RenderTransform = new RotateTransform();
         var p = new Particle
         {
-            Shape = shape, X = Dice.NextDouble() * w, Y = spread ? Dice.NextDouble() * h : -6,
+            Shape = shape, Move = new MatrixTransform(), X = Dice.NextDouble() * w, Y = spread ? Dice.NextDouble() * h : -6,
             Vx = (Dice.NextDouble() - 0.5) * 4, Vy = _season == Season.Summer ? 0 : 5 + Dice.NextDouble() * 6,
             Spin = (Dice.NextDouble() - 0.5) * 120, Phase = Dice.NextDouble() * Math.PI * 2,
         };
+        shape.RenderTransform = p.Move;
         _particles.Add(p);
         Children.Add(shape);
         Place(p);
     }
 
-    static Color Leaf() => Dice.Next(3) switch { 0 => Color.FromRgb(0xE8, 0x7A, 0x2E), 1 => Color.FromRgb(0xC0, 0x45, 0x2A), _ => Color.FromRgb(0xD9, 0xA4, 0x41) };
+    // Formas e cores congeladas e compartilhadas: o WPF não acompanha mudança nelas, e ligar as estações não relê o texto da forma.
+    static readonly Geometry LeafShape = Ui.Frozen(Geometry.Parse("M0 3 C2 0 6 0 8 3 C6 6 2 6 0 3 Z")),
+        Sparkle = Ui.Frozen(Geometry.Parse("M3 0 L3.7 2.3 L6 3 L3.7 3.7 L3 6 L2.3 3.7 L0 3 L2.3 2.3 Z"));
+    static readonly Brush Petal = Ui.Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xB7, 0xD5))), Gold = Ui.Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xD6, 0x6A)));
+    static readonly Brush[] Leaves = [.. new[] { Color.FromRgb(0xE8, 0x7A, 0x2E), Color.FromRgb(0xC0, 0x45, 0x2A), Color.FromRgb(0xD9, 0xA4, 0x41) }.Select(c => Ui.Frozen(new SolidColorBrush(c)))];
 
     void Step(double dt)
     {
@@ -98,17 +104,20 @@ sealed class SeasonLayer : Canvas
             p.X += (p.Vx + Math.Sin(_t * 1.5 + p.Phase) * 3) * dt;   // balanço de lado
             p.Y += p.Vy * dt;
             p.Angle += p.Spin * dt;
-            if (_season == Season.Summer) p.Shape.Opacity = 0.35 + 0.65 * Math.Abs(Math.Sin(_t * 1.2 + p.Phase));   // brilho piscando
+            if (_season == Season.Summer) p.Shape.Opacity = Math.Round(0.35 + 0.65 * Math.Abs(Math.Sin(_t * 1.2 + p.Phase)), 2);   // brilho piscando
             if (p.Y > h + 6) { p.Y = -6; p.X = Dice.NextDouble() * w; }
             if (p.X < -8) p.X = w + 4; else if (p.X > w + 8) p.X = -4;
             Place(p);
         }
     }
 
+    // Posição e giro numa transformação só: Canvas.Left/Top a cada passo refaziam o layout do Canvas (9 partículas,
+    // 15 vezes por segundo); a transformação só muda o desenho. Gira em volta do centro (RenderTransformOrigin) e anda.
     static void Place(Particle p)
     {
-        SetLeft(p.Shape, p.X);
-        SetTop(p.Shape, p.Y);
-        ((RotateTransform)p.Shape.RenderTransform).Angle = p.Angle;
+        var m = Matrix.Identity;
+        m.Rotate(p.Angle);
+        m.Translate(p.X, p.Y);
+        p.Move.Matrix = m;
     }
 }

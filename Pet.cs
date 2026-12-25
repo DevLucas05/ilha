@@ -82,8 +82,11 @@ sealed class PetLayer : Canvas
     int _rest;                // quadro parado (o primeiro com olhos): emoções de olho desenhado e sem animações
     long _clickStart = -1, _stillMs, _clickMs;
     Character? _character;
+    string? _kind;
+    Point _cursorSeen;
+    long _zAt, _busyUntil;
     Mood _mood = (Mood)(-1), _override;
-    long _overrideUntil, _nextBlink = 3000, _frame, _hoverSince = -1;
+    long _overrideUntil, _nextBlink = 3000, _hoverSince = -1;
     readonly List<long> _clicks = [];
     double _phase, _squeeze;
     bool _blinking, _alert;
@@ -159,6 +162,10 @@ sealed class PetLayer : Canvas
     {
         set
         {
+            // A ilha reaplica a cada Settings.Changed (os sliders da Aparência disparam a cada passo): o mesmo desenho não
+            // refaz o corpo (a união das partes é cara de desenhar). O próprio sempre confere: pode ter sido importado de novo.
+            if (value == _kind && value != PetImage.Id) return;
+            _kind = value;
             _character = Characters.FirstOrDefault(c => c.Id == value);
             (_still, _click) = _character is { Image: true } ? (PetImage.Load("parado"), PetImage.Load("clique")) : (null, null);
             if (_still is { Length: 0 }) _still = null;
@@ -177,7 +184,7 @@ sealed class PetLayer : Canvas
                 Show(_still[_rest]);
                 return;
             }
-            _body.Data = c.Body.Select(Geometry.Parse).Aggregate((a, b) => new CombinedGeometry(GeometryCombineMode.Union, a, b));
+            _body.Data = Ui.Frozen(c.Body.Select(Geometry.Parse).Aggregate((a, b) => new CombinedGeometry(GeometryCombineMode.Union, a, b)));
             _body.Fill = c.Accent ? Ui.Accent : Ui.Frozen(new SolidColorBrush(c.Fill));
             _body.Stroke = Ui.Track;
             _extra.Data = c.Extra == null ? null : Geometry.Parse(c.Extra);
@@ -215,14 +222,18 @@ sealed class PetLayer : Canvas
     }
 
     /// <summary>
-    /// Um quadro (~30 por segundo): som de 0 a 1, cursor em pixels da tela, tempo sem mexer no PC, se há movimento e
-    /// se algo urgente pede atenção (Claude esperando, fim do timer).
+    /// Um quadro: som de 0 a 1, cursor em pixels da tela, tempo sem mexer no PC, se há movimento e se algo urgente pede
+    /// atenção (Claude esperando, fim do timer). Devolve se o próximo quadro precisa vir logo (~30 por segundo: dançando,
+    /// pulando, amassado, o cursor andando, piscando, animação importada tocando); parado (dormindo, olhando o cursor
+    /// quieto) 10 por segundo bastam, e a ilha desenha um terço dos quadros.
     /// </summary>
-    public void Frame(double level, Point cursorScreen, long idleMs, bool motion, bool alert)
+    public bool Frame(double level, Point cursorScreen, long idleMs, bool motion, bool alert)
     {
-        if (_character is not { } c || Opacity < 0.01 || PresentationSource.FromVisual(this) == null) return;
+        // IsVisible já diz se está numa janela na tela (antes, PresentationSource.FromVisual subia a árvore a cada quadro).
+        if (_character is not { } c || Opacity < 0.01 || !IsVisible) return false;
         long now = _clock.ElapsedMilliseconds;
-        _frame++;
+        // O cursor andou: os olhos acompanham suave por mais um tempo (o primeiro passo chega com até 100 ms).
+        if (cursorScreen != _cursorSeen) { _cursorSeen = cursorScreen; _busyUntil = now + 400; }
         if (alert != _alert) { _alert = alert; if (c.Antenna) _extra.Fill = alert ? AlertColor : Ui.Accent; }
         var mood = Pick(now, _overrideUntil, _override, alert, _hoverSince < 0 ? -1 : now - _hoverSince, idleMs);
         // Você voltou: quem dormia acorda feliz, com um pulinho.
@@ -273,15 +284,27 @@ sealed class PetLayer : Canvas
         // Atento: um "!" pula em cima da cabeça.
         if (mood == Mood.Alert) SetTop(_bang, -9 + Math.Round(Math.Abs(Math.Sin(_phase)) * -2, 1));
 
-        // Dormindo: um "z" sobe e some, devagar (8 quadros por segundo bastam).
-        if (mood == Mood.Sleeping && motion && _frame % 4 == 0)
+        // Dormindo: um "z" sobe e some, devagar (8 quadros por segundo bastam; pelo relógio, rode a 30 ou a 10).
+        if (mood == Mood.Sleeping && motion && now - _zAt >= 120)
         {
+            _zAt = now;
             double t = now % 2400 / 2400.0;
             SetLeft(_z, 21 + t * 4);
             SetTop(_z, 4 - t * 9);
             _z.Opacity = Math.Round(1 - t, 2);
         }
+        return now < _busyUntil || _squeeze > 0.01 || now < _overrideUntil || _blinking
+            || motion && Busy(c, mood, level, now);
     }
+
+    /// <summary>Com movimento: algo se mexe sozinho agora, ou uma piscada vem aí (começa e termina na hora).</summary>
+    bool Busy(Character c, Mood mood, double level, long now) => mood switch
+    {
+        Mood.Sleeping => false,
+        Mood.Alert => true,
+        _ when c.Image => _clickStart >= 0 || _still!.Length > 1 && mood is Mood.Normal or Mood.Angry or Mood.Surprised,
+        _ => c.Dance == Move.Float || level > 0.04 || mood == Mood.Normal && now >= _nextBlink - 150,
+    };
 
     /// <summary>Quanto a pupila anda na direção do cursor: até <paramref name="max"/> px, menos quando o cursor está perto.</summary>
     static Vector PupilOffset(Point eye, Point cursor, double max = 1.4)

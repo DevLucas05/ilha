@@ -70,7 +70,11 @@ sealed class MixerModule : IIslandModule
             name.ToolTip = app.Name;   // "Microsoft Edge WebView2" não cabe nos 120 px
             name.Width = 120;
             var bar = new ScrubBar(Ui.Accent) { Margin = new Thickness(8, 0, 4, 0) };
-            bar.Changed += v => Safe(() => _shown[index].App.SetVolume((float)v));
+            // Arrastando, cada MouseMove virava um SetMasterVolume por sessão (o Chrome tem várias), cada um uma ida ao
+            // serviço de áudio: só passos de 1% ou mais; ao soltar, o valor exato.
+            double sent = -1;
+            bar.Changed += v => { if (Math.Abs(v - sent) < 0.01) return; sent = v; Safe(() => _shown[index].App.SetVolume((float)v)); };
+            bar.Committed += v => { if (v == sent) return; sent = v; Safe(() => _shown[index].App.SetVolume((float)v)); };
             var mute = Ui.Button(SpeakerGlyph, 12, () => Safe(() => _shown[index].App.SetMute(!_shown[index].App.Muted)));
             DockPanel.SetDock(name, Dock.Left);
             DockPanel.SetDock(mute, Dock.Right);

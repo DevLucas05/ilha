@@ -173,10 +173,16 @@ sealed class SpinnerCheckIcon : MorphIcon
     }
 
     // Gira só trabalhando e na tela: escondido (a compacta mostrando a música, ilha aberta noutra aba) seguia pedindo
-    // quadros. No relógio dos quadros (Frames), no mesmo passo do brilho: uma volta por segundo.
+    // quadros. No relógio dos quadros (Frames): uma volta por segundo. Pede 20 quadros por segundo, não 30: com 13 px a
+    // ponta anda ~1,6 px por passo (não se vê a diferença), e ele era o que mantinha a ilha a 30 quadros enquanto o
+    // Claude trabalha (a thread de desenho tem custo fixo por quadro). Com algo pedindo 30 (som, personagem, ilha
+    // aberta), gira no mesmo passo, sem quadro a mais.
+    static readonly TimeSpan SpinEvery = TimeSpan.FromMilliseconds(50);
+    Action<double>? _turn;
+
     void Spin()
     {
-        if (_done == false && IsVisible && Ui.Motion) Frames.Run(this, dt => _spin.Angle = (_spin.Angle + 360 * dt) % 360, Frames.Fast);
+        if (_done == false && IsVisible && Ui.Motion) Frames.Run(this, _turn ??= dt => _spin.Angle = (_spin.Angle + 360 * dt) % 360, SpinEvery);
         else Frames.Stop(this);
     }
 }
