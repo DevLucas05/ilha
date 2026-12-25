@@ -161,6 +161,10 @@ sealed class SettingsWindow : Window
         OnToggle(solid, v => Settings.SolidBackground = v);
         panel.Children.Add(solid);
         panel.Children.Add(Hint(L.T("No vidro, a cor do fundo tinge a película. Sólido também gasta menos, porque a ilha para de copiar a tela.")));
+        var force = new CheckBox { Content = L.T("Forçar desfoque mesmo com a gravação da NVIDIA"), Foreground = Fg, IsChecked = Settings.ForceGlass, Margin = new Thickness(0, 8, 0, 4) };
+        OnToggle(force, v => Settings.ForceGlass = v);
+        panel.Children.Add(force);
+        panel.Children.Add(Hint(L.T("Com o Replay/Overlay da NVIDIA ligado, a ilha fica translúcida sem desfoque para não bloquear as gravações. Marcado, ela usa o desfoque completo e a NVIDIA pode parar de gravar.")));
         var animate = new CheckBox { Content = L.T("Animações sempre, mesmo com as do Windows desligadas"), Foreground = Fg, IsChecked = Settings.AlwaysAnimate, Margin = new Thickness(0, 8, 0, 4) };
         OnToggle(animate, v => Settings.AlwaysAnimate = v);
         panel.Children.Add(animate);

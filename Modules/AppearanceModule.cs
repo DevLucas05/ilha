@@ -14,7 +14,10 @@ sealed class AppearanceModule : IIslandModule
     static readonly (string Name, string Family)[] Fonts =
         [(L.T("Padrão"), "Segoe UI Variable Text"), ("Bahnschrift", "Bahnschrift"), ("Cascadia", "Cascadia Code"), ("Georgia", "Georgia"), ("Trebuchet", "Trebuchet MS")];
 
-    readonly Button _glass, _solid, _photo, _followWindows, _always, _notch, _floating, _aura, _glow, _seasons, _liquid;
+    readonly Button _glass, _solid, _photo, _followWindows, _always, _notch, _floating, _aura, _glow, _seasons, _liquid, _forceGlass;
+    // Avisos honestos: por que o vidro está sem desfoque (ou sólido) e por que os efeitos animados não se mexem.
+    readonly TextBlock _glassNote;
+    readonly FrameworkElement _glassExtra, _motionExtra;
     readonly List<(Button Button, string Family)> _fonts = [];
     readonly Button _noPet, _pet;
     bool _importing;
@@ -41,7 +44,7 @@ sealed class AppearanceModule : IIslandModule
             Grid.SetRow(text, grid.RowDefinitions.Count - 1);
             Grid.SetRow(content, grid.RowDefinitions.Count - 1);
             Grid.SetColumn(content, 1);
-            grid.Children.Add(text);
+            if (label.Length > 0) grid.Children.Add(text);   // rótulo vazio ainda tem altura de linha: a fileira escondida não sumiria
             grid.Children.Add(content);
         }
 
@@ -76,6 +79,12 @@ sealed class AppearanceModule : IIslandModule
         _solid = Ui.Chip(L.T("Sólido"), () => { Settings.BackgroundImage = ""; Settings.SolidBackground = true; });
         _photo = Ui.Chip(L.T("Foto…"), PickPhoto);
         AddRow(L.T("Estilo"), new WrapPanel { Children = { _glass, _solid, _photo } });
+        // Abaixo do Estilo, só quando há o que dizer (Mark): o modo em que o vidro está e, com a gravação da NVIDIA
+        // ligada, a escolha entre aparecer nas gravações (translúcido) ou o desfoque completo.
+        _glassNote = Note("");
+        _forceGlass = Ui.Chip(L.T("Forçar desfoque"), () => Settings.ForceGlass = !Settings.ForceGlass);
+        _forceGlass.ToolTip = L.T("Desfoque completo mesmo com o Replay/Overlay da NVIDIA ligado: a ilha sai das gravações e a NVIDIA pode parar de gravar");
+        AddRow("", _glassExtra = new StackPanel { Children = { _glassNote, new WrapPanel { Children = { _forceGlass } } } });
 
         var fonts = new WrapPanel();
         foreach (var (name, family) in Fonts)
@@ -102,6 +111,14 @@ sealed class AppearanceModule : IIslandModule
         _liquid = Ui.Chip(L.T("Física"), () => Settings.Liquid = !Settings.Liquid);   // curto: os 4 efeitos cabem numa linha
         _liquid.ToolTip = L.T("A ilha estica ao ser arrastada e balança ao parar");
         AddRow(L.T("Efeitos"), new WrapPanel { Children = { _aura, _glow, _seasons, _liquid } });
+        // Animações do Windows desligadas: Estações e Física não rodam e o Brilho fica parado (a Aura segue o som assim
+        // mesmo). Com um deles ligado, avisa e oferece animar a ilha mesmo assim.
+        var animateAnyway = Ui.Chip(L.T("Animar mesmo assim"), () => Settings.AlwaysAnimate = true);
+        AddRow("", _motionExtra = new StackPanel { Children =
+        {
+            Note(L.T("As animações do Windows estão desligadas: as Estações e a Física ficam paradas e o Brilho não respira.")),
+            new WrapPanel { Children = { animateAnyway } },
+        } });
 
         // Personagem: "Nenhum" ou um dos desenhos; ‹ › trocam e o chip do meio mostra o desenho (8 não cabem em chips).
         // O último é o próprio: clicar nele importa a sua animação (de novo, para trocar).
@@ -129,6 +146,18 @@ sealed class AppearanceModule : IIslandModule
         ExpandedView = grid;
         grid.Loaded += (_, _) => { Mark(); Settings.Changed += Mark; };
         grid.Unloaded += (_, _) => Settings.Changed -= Mark;
+        // A opção da NVIDIA muda fora das Configurações: confere de novo cada vez que a aba aparece.
+        grid.IsVisibleChanged += (_, e) => { if ((bool)e.NewValue) Mark(); };
+    }
+
+    static TextBlock Note(string text)
+    {
+        var note = Ui.Label(11, Ui.Dim);
+        note.Text = text;
+        note.TextWrapping = TextWrapping.Wrap;
+        note.TextTrimming = TextTrimming.None;
+        note.Margin = new Thickness(0, 0, 0, 4);
+        return note;
     }
 
     static void PickPhoto()
@@ -189,6 +218,16 @@ sealed class AppearanceModule : IIslandModule
         Ui.Light(_glass, !photo && !solid);
         Ui.Light(_solid, !photo && solid);
         Ui.Light(_photo, photo);
+        bool glass = !photo && !solid;
+        string note = glass ? Application.Current.Windows.OfType<IslandWindow>().FirstOrDefault()?.GlassNote ?? "" : "";
+        _glassNote.Text = note;
+        _glassNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Sem a gravação da NVIDIA o desfoque já é completo: o chip só aparece quando muda algo (ou ligado, para desligar).
+        bool force = glass && (Settings.ForceGlass || Nvidia.ShadowPlayActive);
+        _forceGlass.Visibility = force ? Visibility.Visible : Visibility.Collapsed;
+        Ui.Light(_forceGlass, Settings.ForceGlass);
+        _glassExtra.Visibility = note.Length > 0 || force ? Visibility.Visible : Visibility.Collapsed;
+        _motionExtra.Visibility = !Ui.Motion && (Settings.Seasons || Settings.Liquid || Settings.Glow) ? Visibility.Visible : Visibility.Collapsed;
         Ui.Light(_notch, !Settings.Floating);
         Ui.Light(_floating, Settings.Floating);
         Ui.Light(_aura, Settings.Aura);

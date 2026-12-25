@@ -42,6 +42,12 @@ static class Settings
     /// <summary>Fundo de cor sólida em vez do vidro (também não copia a tela, então gasta menos).</summary>
     public static bool SolidBackground { get => Get("SolidBackground", 0) == 1; set => Set("SolidBackground", value ? 1 : 0); }
 
+    /// <summary>
+    /// Vidro com desfoque mesmo com o Replay/Overlay da NVIDIA ligado: a ilha sai das capturas e a NVIDIA
+    /// pode parar de gravar. Desligado (padrão), ela fica translúcida sem desfoque e aparece nas gravações.
+    /// </summary>
+    public static bool ForceGlass { get => Get("ForceGlass", 0) == 1; set => Set("ForceGlass", value ? 1 : 0); }
+
     /// <summary>Animar a ilha mesmo com as animações do Windows desligadas (o padrão segue o Windows).</summary>
     public static bool AlwaysAnimate { get => Get("AlwaysAnimate", 0) == 1; set => Set("AlwaysAnimate", value ? 1 : 0); }
 
@@ -75,7 +81,7 @@ static class Settings
     /// <summary>Hemisfério sul? Pela latitude da cidade do clima; sem cidade, sul (português do Brasil).</summary>
     public static bool Southern => WeatherPlace.Split('|') is [var lat, ..] && double.TryParse(lat, System.Globalization.CultureInfo.InvariantCulture, out var l) ? l < 0 : true;
 
-    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "AlwaysAnimate", "Floating", "Aura", "Glow", "Seasons", "Pet", "Liquid", "BackgroundImage"];
+    static readonly string[] Appearance = ["FontName", "TextColor", "AccentColor", "BackgroundColor", "SolidBackground", "ForceGlass", "AlwaysAnimate", "Floating", "Aura", "Glow", "Seasons", "Pet", "Liquid", "BackgroundImage"];
 
     public static void ResetAppearance()
     {

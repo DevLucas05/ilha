@@ -40,7 +40,8 @@
                 </Image.Effect>
             </Image>
         </Grid>
-        <!-- Camada 2: película escura translúcida (texto claro legível sobre fundo claro).
+        <!-- Camada 2: película escura translúcida (texto claro legível sobre fundo claro). Com a ilha dentro das
+             capturas (NVIDIA gravando a área de trabalho) não há camada 1: a película fosca (_frost) mostra a tela sem desfoque.
              Camada 3: brilho nas bordas, como o inset branco do liquid glass; sem borda em cima, colada no topo. -->
         <Border x:Name="Island" Background="#66000000" BorderThickness="1,0,1,1"
                 HorizontalAlignment="Center" VerticalAlignment="Top"

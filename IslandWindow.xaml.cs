@@ -168,6 +168,7 @@ public partial class IslandWindow : Window
     }
 
     IIslandModule? _shown;
+    List<IIslandModule> _dotsFor = [];   // as atividades que os pontinhos da compacta mostram
     readonly DispatcherTimer _deferred = new() { Interval = TimeSpan.FromMilliseconds(600) };
     long _cursorMovedAt;   // WatchCursor anota a cada 33 ms
 
@@ -181,8 +182,13 @@ public partial class IslandWindow : Window
 
     void ShowCompact(IIslandModule? shown)
     {
+        // Os módulos avisam Changed a cada mudança de texto (o Claude a cada passo): mesma atividade e mesmos pontinhos
+        // não refazem os pontinhos (cada troca refazia o layout e pedia um quadro).
+        bool same = shown == _shown && _active.SequenceEqual(_dotsFor);
         _shown = shown;
         CompactContent.Content = shown?.CompactView;
+        if (same) return;
+        _dotsFor = _active;
         CompactDots.Children.Clear();
         if (_active.Count < 2) return;
         foreach (var m in _active)
@@ -222,10 +228,15 @@ public partial class IslandWindow : Window
     void ApplyTabs()
     {
         var hidden = Settings.HiddenPages;
-        _pages = Ordered().Where(p => !hidden.Contains(p)).ToList();
-        if (_pages.Count == 0) _pages = [_allPages[0]];
-        _tabs.Children.Clear();
-        foreach (var page in _pages) _tabs.Children.Add(_tabButtons[page]);
+        var pages = Ordered().Where(p => !hidden.Contains(p)).ToList();
+        if (pages.Count == 0) pages = [_allPages[0]];
+        // Roda a cada Settings.Changed (os sliders disparam a cada passo): a mesma fila não refaz o layout das abas.
+        if (!pages.SequenceEqual(_pages) || _tabs.Children.Count != pages.Count)
+        {
+            _pages = pages;
+            _tabs.Children.Clear();
+            foreach (var page in _pages) _tabs.Children.Add(_tabButtons[page]);
+        }
         if (_page.Length > 0 && !_pages.Contains(_page)) ShowPage(_pages[0]);
     }
     readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) };
@@ -368,7 +379,9 @@ public partial class IslandWindow : Window
     void ApplySettings()
     {
         _solid.Color = Ui.Rgb(Settings.BackgroundColor);
+        if (_solid.Color != _frostColor) { _frostColor = _solid.Color; _frost = FrostBrush(_frostColor); }
         _solidBackground = Settings.SolidBackground;
+        if (_hwnd != IntPtr.Zero) ApplyCaptureMode();   // "Forçar desfoque" mudou; antes da janela existir, OnSourceInitialized decide
         ApplyPhoto();
         // Flutuante: solta do topo, borda de brilho em volta toda; entalhe: colado, sem borda em cima.
         _floating = Settings.Floating;
@@ -389,8 +402,9 @@ public partial class IslandWindow : Window
         ApplyOpenness();
         _openDelay.Interval = TimeSpan.FromMilliseconds(Math.Max(1, Settings.OpenDelayMs));
         _closeDelay.Interval = TimeSpan.FromMilliseconds(Settings.CloseDelayMs);
-        double s = _scale = Settings.ScalePercent / 100.0, center = Left + Width / 2;
-        ((FrameworkElement)Content).LayoutTransform = s == 1 ? Transform.Identity : new ScaleTransform(s, s);
+        double s = Settings.ScalePercent / 100.0, center = Left + Width / 2;
+        // Transformação nova = layout da ilha inteira de novo: só quando o tamanho mudou, não a cada Settings.Changed.
+        if (s != _scale) { _scale = s; ((FrameworkElement)Content).LayoutTransform = s == 1 ? Transform.Identity : new ScaleTransform(s, s); }
         (Width, Height) = (BaseWidth * s, BaseHeight * s);
         Left = center - Width / 2;
         UpdateGlassArea();   // com a escala nova
@@ -430,7 +444,7 @@ public partial class IslandWindow : Window
         // Ctrl+Alt+O abre e trava a ilha (ou fecha, se já travada), como no Atoll; ocupado por outro app, fica sem.
         HwndSource.FromHwnd(hwnd).AddHook(WndProc);
         HotkeyRegistered = Native.RegisterCtrlAltHotKey(hwnd, HotKeyOpen, 'O');
-        // Fora das capturas, menos com a gravação da área de trabalho da NVIDIA ligada; decide antes do primeiro quadro.
+        // Fora das capturas, menos com o Replay/Overlay da NVIDIA ligado; decide antes do primeiro quadro.
         ApplyCaptureMode();
         Nvidia.Watch(ApplyCaptureMode);
         // Vidro: só com "Efeitos de transparência" ligado no Windows; com a janela dentro das capturas ele fica parado.
@@ -742,13 +756,18 @@ public partial class IslandWindow : Window
     {
         float peak = CoreAudio.Peak();
         _auraLevel = peak > _auraLevel ? peak : _auraLevel * Math.Pow(0.86, dt / 0.033);   // sobe na hora, desce devagar
-        double target = !_auraOn || Tucked || !IsVisible ? 0 : Math.Min(1, _auraLevel * 1.5);
+        bool shown = IsVisible && !Tucked;
+        double target = !_auraOn || !shown ? 0 : Math.Min(1, _auraLevel * 1.5);
         if (Math.Abs(_aura.Opacity - target) > 0.01) _aura.Opacity = target;
         GlowFrame(Math.Min(1, _auraLevel * 1.5));
-        if (_petOn && IsVisible) { var c = Forms.Cursor.Position; _pet.Frame(_auraLevel, new Point(c.X, c.Y), Native.IdleMilliseconds(), Ui.Motion, _urgent); }
-        // Sem som, fechada e sem personagem: 10 quadros por segundo bastam (o brilho respira devagar e a aura está
-        // apagada); o som ou a abertura voltam a 30 na hora. Outro efeito pedindo 30 traz a aura junto, no mesmo quadro.
-        var next = _auraLevel < 0.02 && !_open && !_petOn ? AuraIdle : Frames.Fast;
+        bool petBusy = false;
+        if (_petOn && IsVisible) { var c = Forms.Cursor.Position; petBusy = _pet.Frame(_auraLevel, new Point(c.X, c.Y), Native.IdleMilliseconds(), Ui.Motion, _urgent); }
+        // 10 quadros por segundo bastam sem som, com o brilho na compacta parada (aberta ele segue o mouse; abrindo ou
+        // fechando, acompanha a forma) e o personagem quieto (dormindo, olhando o cursor parado): o brilho respira devagar
+        // e a aura está apagada. Escondida ou em alça, nada disso aparece. O som, a abertura ou o personagem se mexendo
+        // voltam a 30 no passo seguinte.
+        bool quiet = !shown || _auraLevel < 0.02 && !(_glowOn && (_open || Openness > 0.001)) && !petBusy;
+        var next = quiet ? AuraIdle : Frames.Fast;
         if (next != _auraEvery) { _auraEvery = next; Frames.Run(this, AuraFrame, next); }
     }
 
@@ -769,7 +788,7 @@ public partial class IslandWindow : Window
     {
         if (!_glowOn || Tucked || !IsVisible) { if (_glow.Opacity != 0) _glow.Opacity = 0; return; }
         var accent = Ui.Accent.Color;
-        if (accent != _glowColor) { _glowColor = accent; _glowLight.GradientStops = GlowStops(accent); }
+        if (accent != _glowColor) { _glowColor = accent; _glowLight.GradientStops = Ui.Frozen(GlowStops(accent)); }
         double t = Ui.Motion ? _glowClock.Elapsed.TotalSeconds : 0, breathe = 0.5 + 0.5 * Math.Sin(t * 2 * Math.PI / 4.5);
         double x = 0.5 + 0.12 * Math.Sin(t * 2 * Math.PI / 9);
         if (_open && Island.IsMouseOver) x = Math.Clamp(Mouse.GetPosition(Island).X / Math.Max(1, Island.ActualWidth), 0.1, 0.9);
@@ -964,9 +983,16 @@ public partial class IslandWindow : Window
         double r = Lerp(Lerp(_floating ? CompactH / 2 : CompactR, OpenR, p), HandleH / 2, t);
         double x = (BaseWidth - Island.Width) / 2;
         Island.CornerRadius = _aura.CornerRadius = _glow.CornerRadius = _floating ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
-        Glass.Clip = _floating
-            ? new RectangleGeometry(new Rect(x, FloatGap, Island.Width, Island.Height), r, r)
-            : NotchShape(x, Island.Width, Island.Height, r);
+        // Recorte novo = vidro redesenhado: só quando a forma mudou (Settings.Changed e a altura aberta passam por aqui
+        // com a ilha parada).
+        var clip = (x, Island.Width, Island.Height, r, _floating);
+        if (clip != _clipShape)
+        {
+            _clipShape = clip;
+            Glass.Clip = _floating
+                ? Ui.Frozen(new RectangleGeometry(new Rect(x, FloatGap, Island.Width, Island.Height), r, r))
+                : NotchShape(x, Island.Width, Island.Height, r);
+        }
         CompactContent.Opacity = CompactDots.Opacity = Math.Clamp(1 - p * 2, 0, 1) * Math.Clamp(1 - t * 2, 0, 1);
         _handleBar.Opacity = Math.Clamp(t, 0, 1);
         _pet.Opacity = CompactContent.Opacity;
@@ -1000,6 +1026,8 @@ public partial class IslandWindow : Window
         _glassArea = area;
         _backdrop.SetArea(area.Item1, area.Item2, area.Item3, area.Item4);
     }
+
+    (double X, double W, double H, double R, bool Floating) _clipShape = (double.NaN, 0, 0, 0, false);
 
     static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
@@ -1045,10 +1073,13 @@ public partial class IslandWindow : Window
     {
         if (_backdrop == null || _glassRunning) return;
         _glassRunning = true;
-        Frames.Run(_backdrop, _ => RefreshGlass(), GlassEvery);
+        Frames.Run(_backdrop, _glassFrame ??= _ => RefreshGlass(), GlassEvery);
     }
 
+    // 10 por segundo mesmo com outro efeito a 30 (Frames roda cada um no passo dele): cada imagem publicada é uma cópia
+    // na thread da interface (WritePixels) e uma textura nova enviada pela thread de desenho, e o vidro é desfocado.
     static readonly TimeSpan GlassEvery = TimeSpan.FromMilliseconds(100);
+    Action<double>? _glassFrame;
 
     void StopGlass()
     {
@@ -1060,11 +1091,13 @@ public partial class IslandWindow : Window
     {
         var backdrop = _backdrop!;
         // Escondida em tela cheia, dentro das capturas, foto, gráficos leves ou fundo sólido: a thread da cópia dorme e a publicação para.
+        // Dentro das capturas (Replay/Overlay da NVIDIA ligado) a cópia pegaria a própria ilha, então o vidro fica sem
+        // desfoque: a película fosca translúcida deixa a tela de trás aparecer sem tirar a ilha das gravações.
         if (!IsVisible || !_excluded || _photo != null || _lightGraphics || _solidBackground)
         {
             backdrop.Active = false;
             StopGlass();
-            Brush plain = _photo ?? _solid;
+            Brush plain = _photo ?? (!_excluded && !_lightGraphics && !_solidBackground ? _frost : _solid);
             if (IsVisible && Island.Background != plain) { Island.Background = plain; Backdrop.Source = null; }
             return;
         }
@@ -1083,17 +1116,24 @@ public partial class IslandWindow : Window
             Backdrop.Width = backdrop.Bitmap.PixelWidth * ScreenBackdrop.Scale / kx;
             Backdrop.Height = backdrop.Bitmap.PixelHeight * ScreenBackdrop.Scale / ky;
         }
-        var r = Native.WindowRect(_hwnd);
-
         // Película adaptativa, como o vidro do iPhone: fundo claro atrás da ilha pede película mais escura
-        // para o texto claro continuar legível (42% sobre preto, 87% sobre branco), com transição suave.
+        // para o texto claro continuar legível (28% sobre preto, 62% sobre branco: o desfoque já tira o detalhe que
+        // atrapalharia a leitura, então dá para deixar a tela de trás aparecer bem mais), com transição suave.
         // Tema claro (película clara, texto escuro): o contrário, fundo escuro atrás pede película mais forte.
-        var tl = Island.PointToScreen(new Point(0, 0));
-        var br = Island.PointToScreen(new Point(Island.ActualWidth, Island.ActualHeight));
-        const int k = ScreenBackdrop.Scale;
-        double light = backdrop.Luminance((int)(tl.X - r.Left - ox) / k, (int)(tl.Y - r.Top - oy) / k, (int)(br.X - tl.X) / k, (int)(br.Y - tl.Y) / k);
-        if (Ui.IsLight(_solid.Color)) light = 1 - light;
-        double target = 0.42 + 0.45 * light;
+        // O brilho só muda com imagem nova ou com a ilha de outro tamanho (abrindo, a área medida cresce sobre a mesma
+        // imagem); nos passos em que a película só anda até o alvo, usa o da última medida.
+        var size = (Island.ActualWidth, Island.ActualHeight);
+        if (fresh || size != _lightSize || double.IsNaN(_backdropLight))
+        {
+            _lightSize = size;
+            var r = Native.WindowRect(_hwnd);
+            var tl = Island.PointToScreen(new Point(0, 0));
+            var br = Island.PointToScreen(new Point(Island.ActualWidth, Island.ActualHeight));
+            const int k = ScreenBackdrop.Scale;
+            _backdropLight = backdrop.Luminance((int)(tl.X - r.Left - ox) / k, (int)(tl.Y - r.Top - oy) / k, (int)(br.X - tl.X) / k, (int)(br.Y - tl.Y) / k);
+        }
+        double light = Ui.IsLight(_solid.Color) ? 1 - _backdropLight : _backdropLight;
+        double target = Math.Clamp(0.28 + 0.34 * light, 0.28, 0.62);
         _tintAlpha += (target - _tintAlpha) * 0.35;
         // A película tem a cor de fundo escolhida nas Configurações (preto por padrão).
         var c = _solid.Color;
@@ -1103,8 +1143,28 @@ public partial class IslandWindow : Window
     }
 
     readonly SolidColorBrush _tint = new(Color.FromArgb(0x66, 0, 0, 0)), _solid = new(Colors.Black);
-    double _tintAlpha = 0.4;
+    double _tintAlpha = 0.3, _backdropLight = double.NaN;   // brilho da última imagem publicada atrás da ilha
+    (double W, double H) _lightSize;                         // tamanho da ilha quando ele foi medido
     bool _solidBackground;
+
+    // Vidro sem desfoque (a ilha dentro das capturas): película fosca translúcida na cor de fundo (~61–69%), um pouco
+    // mais clara e densa em cima, como o reflexo do liquid glass; a borda iluminada já vem do BorderBrush do XAML.
+    // Pincel novo só quando a cor de fundo muda (ApplySettings), congelado.
+    Brush _frost = FrostBrush(Colors.Black);
+    Color _frostColor = Colors.Black;
+
+    static Brush FrostBrush(Color c)
+    {
+        static Color Mix(Color c, double white, byte alpha) => Color.FromArgb(alpha,
+            (byte)(c.R + (255 - c.R) * white), (byte)(c.G + (255 - c.G) * white), (byte)(c.B + (255 - c.B) * white));
+        return Ui.Frozen(new LinearGradientBrush(new GradientStopCollection
+        {
+            new GradientStop(Mix(c, 0.14, 0xB0), 0),
+            new GradientStop(Mix(c, 0.05, 0xA8), 0.22),
+            new GradientStop(Mix(c, 0, 0xA0), 0.6),
+            new GradientStop(Mix(c, 0, 0x9C), 1),
+        }, 90));   // 90°: de cima para baixo
+    }
 
     // Foto de fundo (Aparência): no lugar do vidro, cortada para cobrir a ilha, com película da cor de fundo a 50%
     // para o texto continuar legível. Lida uma vez por arquivo (miniatura de 800 px); a película refaz a cada mudança.
@@ -1171,16 +1231,18 @@ public partial class IslandWindow : Window
     }
 
     // Fora das capturas, os prints das ações rápidas não pegam a ilha e o vidro não copia a si mesmo. Mas a NVIDIA
-    // recusa a tela inteira se houver uma janela fora delas (Nvidia.DesktopCapture): com a gravação da área de trabalho
-    // dela ligada, a ilha entra nas capturas e fica sem vidro. Segue a opção da NVIDIA ao vivo.
+    // recusa a tela inteira se houver uma janela fora delas (Nvidia.ShadowPlayActive): com o Replay/Overlay dela ligado
+    // (mesmo com a captura da área de trabalho desligada), a ilha entra nas capturas e o vidro fica translúcido, sem
+    // desfoque (_frost). Segue a opção da NVIDIA ao vivo; "Forçar desfoque" (Settings.ForceGlass) mantém a ilha fora das
+    // capturas mesmo assim.
     bool _excluded;
 
-    /// <summary>A ilha sai em prints e gravações (a NVIDIA grava a área de trabalho).</summary>
+    /// <summary>A ilha sai em prints e gravações (o Replay/Overlay da NVIDIA está ligado).</summary>
     public bool InCaptures => !_excluded;
 
     void ApplyCaptureMode()
     {
-        bool exclude = !Nvidia.DesktopCapture;
+        bool exclude = !Nvidia.ShadowPlayActive || Settings.ForceGlass;
         if (exclude == _excluded) return;
         if (!exclude && _backdrop != null) _backdrop.Active = false;   // para de copiar antes de a ilha entrar na tela copiada
         if (Native.ExcludeFromCapture(_hwnd, exclude)) _excluded = exclude;
@@ -1191,13 +1253,24 @@ public partial class IslandWindow : Window
     /// <summary>O Ctrl+Alt+O ficou com a ilha (outro programa pode ter pego antes).</summary>
     public bool HotkeyRegistered { get; private set; }
 
-    /// <summary>Para o diagnóstico: "vidro" ou por que a ilha está sem ele.</summary>
+    /// <summary>Para o diagnóstico: "vidro" ou por que a ilha está sem ele (na ordem em que RefreshGlass decide).</summary>
     public string BackgroundState =>
-        !TransparencyEnabled() ? "sólido (Efeitos de transparência desligados no Windows)" :
-        !_excluded ? "sólido (a NVIDIA grava a área de trabalho: a ilha aparece nas gravações)" :
+        _backdrop == null || !TransparencyEnabled() ? "sólido (Efeitos de transparência desligados no Windows)" :
+        _solidBackground ? "sólido (escolhido na Aparência)" :
         Diagnostics.SafeMode ? "sólido (modo leve: a última abertura caiu com erro)" :
         _lightGraphics ? "sólido (gráficos leves: sem aceleração de vídeo ou economia de energia)" :
-        _solidBackground ? "sólido (escolhido na Aparência)" : "vidro";
+        !_excluded ? "vidro translúcido sem desfoque (o Replay/Overlay da NVIDIA está ligado: a ilha aparece nas gravações)" : "vidro";
+
+    /// <summary>
+    /// Aviso curto para a aba Aparência, com o Vidro escolhido: por que ele está sem desfoque ou sólido; "" quando o
+    /// vidro está completo (e a NVIDIA não está sendo impedida de gravar).
+    /// </summary>
+    public string GlassNote =>
+        _photo != null || _solidBackground ? "" :
+        _backdrop == null || !TransparencyEnabled() ? L.T("Sem vidro: os Efeitos de transparência do Windows estão desligados (ligados de novo, reabra a ilha).") :
+        _lightGraphics ? L.T("Sem vidro: modo leve (sem aceleração de vídeo, economia de energia ligada ou erro na última abertura).") :
+        !_excluded ? L.T("Translúcido sem desfoque: o Replay/Overlay da NVIDIA está ligado e a ilha precisa aparecer nas gravações.") :
+        Settings.ForceGlass && Nvidia.ShadowPlayActive ? L.T("Desfoque forçado: enquanto isso, o Replay/gravação da NVIDIA pode parar de funcionar.") : "";
 
     static bool TransparencyEnabled()
     {

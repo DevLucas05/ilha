@@ -16,7 +16,16 @@ static class Nvidia
     const string Key = @"Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS";
     public const string SaveReplay = "DVRHKey", Record = "ManualHKey", ToggleReplay = "IRToggleHKey";
 
-    static Nvidia() => Debug.Assert(Describe([0x12, 0x10, 0x79]) == "Alt+Shift+F10");
+    static Nvidia()
+    {
+        Debug.Assert(Describe([0x12, 0x10, 0x79]) == "Alt+Shift+F10");
+        Debug.Assert(IsShadowPlayActive(true, true, true, true, true));
+        Debug.Assert(IsShadowPlayActive(true, true, false, false, true));
+        Debug.Assert(IsShadowPlayActive(true, false, false, false, false));
+        Debug.Assert(!IsShadowPlayActive(false, false, true, true, true));
+        Debug.Assert(!IsShadowPlayActive(null, null, null, null, null));
+        Debug.Assert(IsShadowPlayActive(null, null, false, false, true));
+    }
 
     /// <summary>NVIDIA App instalada e com o atalho de salvar o Replay.</summary>
     public static bool Available => Hotkey(SaveReplay) != null;
@@ -45,13 +54,25 @@ static class Nvidia
     }));
 
     /// <summary>
-    /// A NVIDIA grava a área de trabalho (overlay e "Captura da área de trabalho" ligados). Ela copia a imagem pronta da
-    /// placa de vídeo e não sabe tirar uma janela só: com uma janela fora das capturas na tela, recusa a imagem inteira
-    /// (NVFBC_ERROR_PROTECTED_CONTENT no CaptureCore.log dela) e para a gravação.
+    /// Overlay/ShadowPlay da NVIDIA ligado (Replay instantâneo, gravação ou captura da área de trabalho).
+    /// Com uma janela fora das capturas (WDA_EXCLUDEFROMCAPTURE) na tela, a NVIDIA recusa a imagem inteira
+    /// (NVFBC_ERROR_PROTECTED_CONTENT no CaptureCore.log) e desliga o Replay — inclusive em jogos em janela
+    /// sem borda ou no Alt+Tab, mesmo com a captura da área de trabalho desligada.
     /// </summary>
-    // ponytail: os três valores só foram vistos ligados (1); qual deles a opção desliga não foi isolado, então exige os três
-    public static bool DesktopCapture => new[] { "IsShadowPlayEnabledUser", "DwmEnabled", "DwmEnabledUser" }
-        .All(name => Binary(name) is { Length: >= 4 } b && BitConverter.ToInt32(b) != 0);
+    public static bool ShadowPlayActive => IsShadowPlayActive(
+        Flag("IsShadowPlayEnabledUser"),
+        Flag("IsShadowPlayEnabled"),
+        Flag("DwmEnabled"),
+        Flag("DwmEnabledUser"),
+        Flag("DwmDvrEnabledV1"));
+
+    internal static bool IsShadowPlayActive(bool? userEnabled, bool? enabled, bool? dwmEnabled, bool? dwmEnabledUser, bool? dwmDvrEnabled)
+    {
+        if (userEnabled != null || enabled != null) return userEnabled == true || enabled == true;
+        return dwmEnabled == true || dwmEnabledUser == true || dwmDvrEnabled == true;
+    }
+
+    static bool? Flag(string name) => Binary(name) is { Length: >= 4 } b ? BitConverter.ToInt32(b) != 0 : null;
 
     static RegistryKey? _watched;   // aberta enquanto a ilha roda (fechar a chave dispararia o aviso)
     static readonly AutoResetEvent _changed = new(false);
