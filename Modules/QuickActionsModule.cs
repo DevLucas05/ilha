@@ -61,7 +61,12 @@ sealed class QuickActionsModule : IIslandModule
             actions.Children.Add(Ui.Chip(label, () => Run(run)));
         _open = Ui.Button(L.T("Abrir"), 11, Open, text: true);
         _open.Margin = new Thickness(8, 0, 0, 0);
-        _edit = Ui.Button(L.T("Editar"), 11, () => { if (_shot != null && _target != null) new ScreenshotEditor(_shot, _target).Show(); }, text: true);
+        _edit = Ui.Button(L.T("Editar"), 11, () =>
+        {
+            if (_shot == null || _target == null) return;
+            try { new ScreenshotEditor(_shot, _target).Show(); }
+            catch (Exception ex) { Notify(ErrorGlyph, L.F("Não deu: {0}", ex.Message)); }
+        }, text: true);
         _edit.Margin = new Thickness(6, 0, 0, 0);
         _edit.Visibility = Visibility.Collapsed;
         _lastText.MaxWidth = 300;
@@ -124,11 +129,13 @@ sealed class QuickActionsModule : IIslandModule
 
     async void Run(Func<Task> action)
     {
-        if (_busy) return;   // um recorte de cada vez
+        if (_busy) { Notify(CameraGlyph, L.T("Termine ou cancele (Esc) a captura em andamento")); return; }   // um recorte de cada vez
         _busy = true;
         try { await action(); }
         // Disco cheio, pasta sem permissão, área de transferência presa por outro programa: avisa, não derruba a ilha.
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException)
+        // Qualquer outra falha (OCR sem idioma, captura recusada, seletor fechado de repente) também avisa: async void
+        // sem catch derrubaria o app, e o clique ficaria mudo.
+        catch (Exception ex)
         {
             Notify(ErrorGlyph, L.F("Não deu: {0}", ex.Message));
         }
@@ -230,7 +237,7 @@ sealed class QuickActionsModule : IIslandModule
     {
         if (_target == null) return;
         // Só o arquivo que a própria ilha salvou, ou um link http(s) já conferido.
-        if (!File.Exists(_target) && WebLink(_target) == null) return;
+        if (!File.Exists(_target) && WebLink(_target) == null) { Notify(ErrorGlyph, L.T("O arquivo não existe mais")); return; }
         if (!Ui.Open(_target)) Notify(ErrorGlyph, L.T("Nenhum programa abre isso no Windows"));
     }
 }

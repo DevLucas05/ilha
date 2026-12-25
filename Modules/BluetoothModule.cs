@@ -39,14 +39,16 @@ sealed class BluetoothModule : IIslandModule
         if (_busy) return;
         _busy = true;
         List<(string Name, int Level)> found;
+        bool failed = false;
         try { found = await ReadAsync(); }
-        catch (Exception) { found = []; }   // Bluetooth desligado ou sem adaptador
+        catch (Exception) { found = []; failed = true; }   // Bluetooth desligado ou sem adaptador
         finally { _busy = false; }
 
-        string now = string.Join(";", found);
+        string now = string.Join(";", found) + (failed ? "!" : "");
         if (now == _last) return;
         _last = now;
         _rows.Children.Clear();
+        // Falha = Bluetooth desligado ou PC sem adaptador (comum em desktop): some quieto, sem linha fixa de erro.
         foreach (var (name, level) in found)
         {
             var glyph = Ui.Glyph(BluetoothGlyph, 12, Ui.Dim);
@@ -54,7 +56,7 @@ sealed class BluetoothModule : IIslandModule
             label.Text = name;
             label.Margin = new Thickness(18, 0, 40, 0);
             var percent = Ui.Label(12, Ui.Dim);
-            percent.Text = $"{level}%";
+            percent.Text = level < 0 ? L.T("sem bateria") : $"{level}%";   // conectado, mas o aparelho não informa
             percent.HorizontalAlignment = HorizontalAlignment.Right;
             _rows.Children.Add(new Grid { Margin = new Thickness(0, 2, 0, 2), Children = { glyph, label, percent } });
         }
@@ -78,7 +80,7 @@ sealed class BluetoothModule : IIslandModule
                 .Where(n => n.Id.Contains(mac, StringComparison.OrdinalIgnoreCase))
                 .Select(n => n.Properties.TryGetValue(BatteryKey, out var v) ? v as byte? : null)
                 .FirstOrDefault(v => v != null);
-            if (level != null) found.Add((device.Name, level.Value));
+            found.Add((device.Name, level ?? -1));
         }
 
         // BLE: serviço GATT de bateria (0x180F), característica de nível (0x2A19).
@@ -86,11 +88,12 @@ sealed class BluetoothModule : IIslandModule
         {
             using var device = await BluetoothLEDevice.FromIdAsync(info.Id);
             if (device == null) continue;
-            var level = await GattBatteryAsync(device);
-            if (level != null) found.Add((device.Name, level.Value));
+            int level = await GattBatteryAsync(device) ?? -1;
+            found.Add((device.Name, level));
         }
 
-        return found.DistinctBy(d => d.Name).ToList();   // fone com clássico e BLE aparece uma vez só
+        // Fone com clássico e BLE aparece uma vez; prefere a entrada que tem nível de bateria.
+        return found.OrderByDescending(d => d.Level).DistinctBy(d => d.Name).ToList();   // fone com clássico e BLE aparece uma vez só
     }
 
     static async Task<int?> GattBatteryAsync(BluetoothLEDevice device)

@@ -86,7 +86,8 @@ sealed class WeatherModule : IIslandModule
 
     async Task SearchCityAsync(string city)
     {
-        if (city.Trim().Length < 2) return;
+        if (city.Trim().Length < 2) { _place.Text = L.T("Digite pelo menos 2 letras da cidade"); return; }
+        _place.Text = L.T("Buscando…");
         try
         {
             var url = $"https://geocoding-api.open-meteo.com/v1/search?count=1&language={L.Culture.TwoLetterISOLanguageName}&name={Uri.EscapeDataString(city.Trim())}";
@@ -102,7 +103,7 @@ sealed class WeatherModule : IIslandModule
             Keyboard.ClearFocus();
             await UpdateAsync();
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
         {
             _place.Text = L.T("Sem conexão com o serviço de clima");
         }
@@ -122,6 +123,10 @@ sealed class WeatherModule : IIslandModule
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
         {
             _place.Text = L.T("Sem conexão com o serviço de clima");
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or IndexOutOfRangeException)
+        {
+            _place.Text = L.T("Resposta inesperada do serviço de clima");   // formato mudou: avisa em vez de ficar parado
         }
     }
 

@@ -130,7 +130,7 @@ sealed class AgentModule : IIslandModule
         var row = new DockPanel { Children = { reset, send, voice, field } };
         ExpandedView = new StackPanel { Children = { _scroll, _status, row } };
 
-        _idle.Tick += (_, _) => { _idle.Stop(); Kill(); };   // a conversa continua depois com --resume
+        _idle.Tick += (_, _) => { _idle.Stop(); if (!_busy) Kill(); };   // a conversa continua depois com --resume
         _doneHighlight.Tick += (_, _) => { _doneHighlight.Stop(); _justDone = false; Changed?.Invoke(); };
         Application.Current.Exit += (_, _) => Kill();
     }
@@ -173,7 +173,7 @@ sealed class AgentModule : IIslandModule
     static readonly Regex Link = new(@"\[([^\]]+)\]\((https?://[^)\s]+)\)", RegexOptions.NonBacktracking);
     static readonly Brush LinkColor = Ui.Frozen(new SolidColorBrush(Color.FromRgb(0x8C, 0xC4, 0xFF)));
 
-    static void Render(TextBlock target, string markdown)
+    void Render(TextBlock target, string markdown)
     {
         target.Inlines.Clear();
         foreach (var (text, url) in Segments(markdown.Replace("**", "")))
@@ -186,7 +186,7 @@ sealed class AgentModule : IIslandModule
             {
                 if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")) return;
                 try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
-                catch (Win32Exception) { /* nenhum navegador associado */ }
+                catch (Win32Exception) { SetStatus(L.T("Nenhum navegador padrão para abrir o link")); }
             };
             target.Inlines.Add(link);
         }
@@ -211,6 +211,7 @@ sealed class AgentModule : IIslandModule
         AddLine(text, Ui.Dim, 12);
         _answer = AddLine("", Ui.Text, 13);
         _raw = "";
+        _idle.Stop();   // o timer de ociosidade não pode matar o processo no meio de uma resposta
         SetBusy(true, L.T("pensando…"));
         try
         {
@@ -219,7 +220,8 @@ sealed class AgentModule : IIslandModule
             _process.StandardInput.Flush();
         }
         catch (Win32Exception) { Fail(L.T("Não encontrei o Claude Code (claude.exe). Instale e entre na sua conta nele.")); }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException) { Fail(L.F("O Claude Code parou: {0}", _lastError ?? ex.Message)); }
+        // Qualquer outra falha também solta o _busy; do contrário o campo ficava mudo para sempre.
+        catch (Exception ex) { Fail(L.F("O Claude Code parou: {0}", _lastError ?? ex.Message)); }
     }
 
     void EnsureProcess()
@@ -302,6 +304,7 @@ sealed class AgentModule : IIslandModule
     void Fail(string message)
     {
         if (_answer != null) _answer.Text = message;
+        Kill();   // processo morto ou meio-aberto: o próximo envio sobe um novo (com --resume)
         SetBusy(false, null);
     }
 

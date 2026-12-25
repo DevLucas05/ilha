@@ -327,7 +327,6 @@ sólido (Efeitos de transparência desligados no Windows)	solid (Transparency ef
 sólido (modo leve: a última abertura caiu com erro)	solid (lite mode: the last launch crashed)
 sólido (gráficos leves: sem aceleração de vídeo ou economia de energia)	solid (light graphics: no video acceleration, or energy saver)
 sólido (escolhido na Aparência)	solid (chosen in Appearance)
-sólido (a NVIDIA grava a área de trabalho: a ilha aparece nas gravações)	solid (NVIDIA records the desktop: the island shows in recordings)
 vidro	glass
 Você é o assistente da Ilha, uma ilha no topo da tela do Windows do usuário. Responda em português do Brasil, curto e direto: a resposta aparece num espaço pequeno, então evite tabelas e títulos. Pesquise na web quando a pergunta depender de informação atual.	You are the assistant of Ilha, an island at the top of the user's Windows screen. Answer in English, short and direct: the answer appears in a small space, so avoid tables and headings. Search the web when the question depends on current information.
 Mudar o idioma para {0} (reabre a ilha)	Switch the language to {0} (reopens the island)
@@ -367,3 +366,28 @@ o arquivo não é uma imagem que dê para abrir	the file is not an image that ca
 Não deu para importar: {0}	Could not import: {0}
 A imagem está vazia (só fundo)	The image is empty (background only)
 Importado, mas não achei os olhos: ele aparece sem olhar para o mouse. Funciona com olhos escuros dentro do rosto.	Imported, but no eyes were found: it shows up without following the mouse. It works with dark eyes inside the face.
+Forçar desfoque	Force blur
+Desfoque completo mesmo com o Replay/Overlay da NVIDIA ligado: a ilha sai das gravações e a NVIDIA pode parar de gravar	Full blur even with NVIDIA Replay/Overlay on: the island leaves recordings and NVIDIA may stop recording
+Animar mesmo assim	Animate anyway
+As animações do Windows estão desligadas: as Estações e a Física ficam paradas e o Brilho não respira.	Windows animations are off: Seasons and Physics stay still and the Glow does not breathe.
+Sem vidro: os Efeitos de transparência do Windows estão desligados (ligados de novo, reabra a ilha).	No glass: Windows Transparency effects are off (after turning them back on, reopen the island).
+Sem vidro: modo leve (sem aceleração de vídeo, economia de energia ligada ou erro na última abertura).	No glass: lite mode (no video acceleration, energy saver on, or the last launch crashed).
+Translúcido sem desfoque: o Replay/Overlay da NVIDIA está ligado e a ilha precisa aparecer nas gravações.	Translucent without blur: NVIDIA Replay/Overlay is on and the island needs to appear in recordings.
+Desfoque forçado: enquanto isso, o Replay/gravação da NVIDIA pode parar de funcionar.	Blur forced: meanwhile, NVIDIA Replay/recording may stop working.
+vidro translúcido sem desfoque (o Replay/Overlay da NVIDIA está ligado: a ilha aparece nas gravações)	translucent glass without blur (NVIDIA Replay/Overlay is on: the island shows in recordings)
+Forçar desfoque mesmo com a gravação da NVIDIA	Force blur even with NVIDIA recording
+Com o Replay/Overlay da NVIDIA ligado, a ilha fica translúcida sem desfoque para não bloquear as gravações. Marcado, ela usa o desfoque completo e a NVIDIA pode parar de gravar.	With NVIDIA Replay/Overlay on, the island stays translucent without blur so it doesn't block recordings. Checked, it uses the full blur and NVIDIA may stop recording.
+Não deu	Failed
+O Windows recusou trocar o {0}	Windows refused to toggle {0}
+Não deu para mudar os avisos do Windows: {0}	Couldn't change Windows notifications: {0}
+Não achei os ícones da área de trabalho	Couldn't find desktop icons
+Termine ou cancele (Esc) a captura em andamento	Finish or cancel (Esc) the capture in progress
+O arquivo não existe mais	The file no longer exists
+sem bateria	no battery
+Digite pelo menos 2 letras da cidade	Type at least 2 letters of the city
+Buscando…	Searching…
+Resposta inesperada do serviço de clima	Unexpected response from the weather service
+Não consegui abrir {0}	Couldn't open {0}
+Não consegui ler a barra de tarefas: {0}	Couldn't read the taskbar: {0}
+Não deu para salvar o dock: {0}	Couldn't save the dock: {0}
+Nenhum navegador padrão para abrir o link	No default browser to open the link

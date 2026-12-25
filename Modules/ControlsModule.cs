@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -26,7 +27,7 @@ sealed class ControlsModule : IIslandModule
     readonly TextBlock _dndLabel = Ui.Label(12, Ui.Dim);
     Radio? _wifiRadio, _bluetoothRadio;
     bool _desktopClean;
-    uint _taskbarStateBefore;
+    uint? _taskbarStateBefore;
 
     public FrameworkElement CompactView { get; } = new Grid();
     public FrameworkElement ExpandedView { get; }
@@ -124,18 +125,56 @@ sealed class ControlsModule : IIslandModule
 
     void HideRadios() => _ui.BeginInvoke(() => { _wifi.Visibility = _bluetooth.Visibility = Visibility.Collapsed; Changed?.Invoke(); });
 
-    static async void Flip(Radio? radio)
+    async void Flip(Radio? radio)
     {
         if (radio == null) return;
-        try { await radio.SetStateAsync(radio.State == RadioState.On ? RadioState.Off : RadioState.On); }
-        catch (Exception) { /* o Windows recusou (política da empresa, por exemplo) */ }
+        var button = radio == _wifiRadio ? _wifi : _bluetooth;
+        string name = radio == _wifiRadio ? "Wi-Fi" : "Bluetooth";
+        string? error = null;
+        try
+        {
+            var result = await radio.SetStateAsync(radio.State == RadioState.On ? RadioState.Off : RadioState.On);
+            if (result != RadioAccessStatus.Allowed) error = L.F("O Windows recusou trocar o {0}", name);
+        }
+        catch (Exception ex) { error = L.F("O Windows recusou trocar o {0}", name) + ": " + ex.Message; }
+        ShowRadios();   // estado real, aceito ou não
+        if (error != null) Warn(button, error);
+    }
+
+    // Aviso curto no próprio botão (tooltip + vermelho por 3 s), sem janela nem som.
+    void Warn(Button button, string message)
+    {
+        button.ToolTip = message;
+        var text = button.Content as string;
+        if (text == L.T("Não deu")) return;   // já avisando: guardar este texto deixaria o botão preso nele
+        button.Content = L.T("Não deu");
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        t.Tick += (_, _) => { t.Stop(); if (text != null) button.Content = text; button.ToolTip = null; };
+        t.Start();
     }
 
     // ---- Não perturbe: desliga os avisos do Windows por um tempo; restaura no fim, ou ao abrir se a ilha caiu
 
+    // Grava o valor e avisa o shell (WM_SETTINGCHANGE) para valer na hora; false se o registro recusou.
+    bool SetToasts(int value)
+    {
+        try
+        {
+            using (var toasts = Registry.CurrentUser.CreateSubKey(ToastsKey)) toasts.SetValue(ToastsValue, value);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            Warn(_dndOff.Visibility == Visibility.Visible ? _dndOff : (Button)_dndChoices.Children[0], L.F("Não deu para mudar os avisos do Windows: {0}", ex.Message));
+            return false;
+        }
+        SendMessageTimeout((IntPtr)0xFFFF /* HWND_BROADCAST */, 0x1A /* WM_SETTINGCHANGE */, IntPtr.Zero, "ImmersiveColorSet", 2 /* SMTO_ABORTIFHUNG */, 200, out _);
+        SendMessageTimeout((IntPtr)0xFFFF, 0x1A, IntPtr.Zero, "WindowsThemeElement", 2, 200, out _);
+        return true;
+    }
+
     void StartDnd(TimeSpan length)
     {
-        using (var toasts = Registry.CurrentUser.CreateSubKey(ToastsKey)) toasts.SetValue(ToastsValue, 0);
+        if (!SetToasts(0)) return;
         var until = DateTime.Now + length;
         using (var ilha = Registry.CurrentUser.CreateSubKey(Settings.Key)) ilha.SetValue("DndUntil", until.ToBinary(), RegistryValueKind.QWord);
         ArmDnd(until);
@@ -155,7 +194,8 @@ sealed class ControlsModule : IIslandModule
     void EndDnd()
     {
         _dndEnd.Stop();
-        using (var toasts = Registry.CurrentUser.CreateSubKey(ToastsKey)) toasts.SetValue(ToastsValue, 1);
+        // Se o registro recusar, mantém o estado (DndUntil fica) para o aviso não sumir sem o usuário saber.
+        if (!SetToasts(1)) { _dndOff.Visibility = Visibility.Visible; return; }
         using (var ilha = Registry.CurrentUser.CreateSubKey(Settings.Key)) ilha.DeleteValue("DndUntil", throwOnMissingValue: false);
         _dndLabel.Text = L.T("Não perturbe");
         _dndChoices.Visibility = Visibility.Visible;
@@ -177,13 +217,20 @@ sealed class ControlsModule : IIslandModule
 
     void ToggleCleanDesktop()
     {
-        _desktopClean = !_desktopClean;
         var icons = DesktopIcons();
-        if (icons != IntPtr.Zero) ShowWindow(icons, _desktopClean ? 0 /* HIDE */ : 5 /* SHOW */);
+        if (icons == IntPtr.Zero) { Warn(_clean, L.T("Não achei os ícones da área de trabalho")); return; }
+        // O estado real manda: outro programa (ou o usuário, pelo menu da área de trabalho) pode ter mudado os ícones.
+        _desktopClean = IsWindowVisible(icons);
+        ShowWindow(icons, _desktopClean ? 0 /* HIDE */ : 5 /* SHOW */);
         var bar = new AppBarData { Size = Marshal.SizeOf<AppBarData>(), Window = FindWindow("Shell_TrayWnd", null) };
         if (_desktopClean) _taskbarStateBefore = (uint)SHAppBarMessage(4 /* ABM_GETSTATE */, ref bar);
-        bar.Param = _desktopClean ? 1 /* ABS_AUTOHIDE */ : (IntPtr)_taskbarStateBefore;
-        SHAppBarMessage(10 /* ABM_SETSTATE */, ref bar);
+        // Ícones escondidos por fora da ilha: não há estado anterior da barra para devolver, então não mexe nela.
+        if (_desktopClean || _taskbarStateBefore != null)
+        {
+            bar.Param = _desktopClean ? 1 /* ABS_AUTOHIDE */ : (IntPtr)_taskbarStateBefore!.Value;
+            SHAppBarMessage(10 /* ABM_SETSTATE */, ref bar);
+            if (!_desktopClean) _taskbarStateBefore = null;
+        }
         Ui.Light(_clean, _desktopClean);
     }
 
@@ -196,9 +243,13 @@ sealed class ControlsModule : IIslandModule
             var view = FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null);
             if (view == IntPtr.Zero) return true;
             found = FindWindowEx(view, IntPtr.Zero, "SysListView32", null);
-            return false;
+            return found == IntPtr.Zero;   // view sem lista: segue procurando em outro WorkerW
         }, IntPtr.Zero);
-        return found;
+        if (found != IntPtr.Zero) return found;
+        // Windows 11 24H2: a lista pode ser filha direta do Progman sem passar pela enumeração de topo.
+        var progman = FindWindow("Progman", null);
+        var direct = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+        return direct == IntPtr.Zero ? IntPtr.Zero : FindWindowEx(direct, IntPtr.Zero, "SysListView32", null);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -208,6 +259,8 @@ sealed class ControlsModule : IIslandModule
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc callback, IntPtr param);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string? title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string? title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wParam, string lParam, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int command);
     [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint message, ref AppBarData data);
     [DllImport("user32.dll")] static extern bool LockWorkStation();

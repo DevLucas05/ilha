@@ -17,8 +17,11 @@ sealed class DockModule : IIslandModule
         @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
     static readonly string ExtraFile = System.IO.Path.Combine(App.DataFolder, "dock.txt");
     static event Action? ExtrasChanged;
+    static event Action<string>? ExtrasFailed;
 
     readonly WrapPanel _grid = new();
+    readonly TextBlock _hint = Ui.Label(11, Ui.Dim);
+    static string HintText => L.T("Da barra de tarefas; mais pelo alfinete da Prateleira");
 
     public FrameworkElement CompactView { get; } = new Grid();
     public FrameworkElement ExpandedView { get; }
@@ -31,13 +34,13 @@ sealed class DockModule : IIslandModule
 
     public DockModule()
     {
-        var hint = Ui.Label(11, Ui.Dim);
-        hint.Text = L.T("Da barra de tarefas; mais pelo alfinete da Prateleira");
-        hint.Margin = new Thickness(0, 4, 0, 0);
-        ExpandedView = new StackPanel { Children = { _grid, hint } };
+        _hint.Text = HintText;
+        _hint.Margin = new Thickness(0, 4, 0, 0);
+        ExpandedView = new StackPanel { Children = { _grid, _hint } };
         // A barra de tarefas pode mudar a qualquer hora: lê de novo toda vez que a aba aparece.
         _grid.Loaded += (_, _) => Rebuild();
         ExtrasChanged += Rebuild;
+        ExtrasFailed += msg => { _hint.Text = L.F("Não deu para salvar o dock: {0}", msg); _hint.Foreground = Ui.Red; };
     }
 
     /// <summary>Põe um app, atalho ou pasta no dock (alfinete da prateleira).</summary>
@@ -56,7 +59,11 @@ sealed class DockModule : IIslandModule
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ExtraFile)!);
             File.WriteAllLines(ExtraFile, extras);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ExtrasFailed?.Invoke(ex.Message);   // sem isto, o alfinete parecia não fazer nada
+            return;
+        }
         ExtrasChanged?.Invoke();
     }
 
@@ -70,7 +77,16 @@ sealed class DockModule : IIslandModule
     void Rebuild()
     {
         _grid.Children.Clear();
-        var pinned = Directory.Exists(Pinned) ? Directory.GetFiles(Pinned, "*.lnk").OrderBy(p => p).ToList() : [];
+        _hint.Text = HintText;
+        _hint.Foreground = Ui.Dim;
+        List<string> pinned;
+        try { pinned = Directory.Exists(Pinned) ? Directory.GetFiles(Pinned, "*.lnk").OrderBy(p => p).ToList() : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            pinned = [];
+            _hint.Text = L.F("Não consegui ler a barra de tarefas: {0}", ex.Message);
+            _hint.Foreground = Ui.Red;
+        }
         foreach (var path in pinned) _grid.Children.Add(Item(path, removable: false));
         foreach (var path in Extras() ?? [])
             if (File.Exists(path) || Directory.Exists(path)) _grid.Children.Add(Item(path, removable: true));
@@ -92,7 +108,13 @@ sealed class DockModule : IIslandModule
             HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 64, Margin = new Thickness(0, 4, 0, 0),
         };
         Ui.WithFont(name);
-        var button = Ui.Button("", 12, () => Ui.Open(path));   // false: atalho quebrado, o Windows já não acha o app
+        var button = Ui.Button("", 12, () =>
+        {
+            if (Ui.Open(path)) return;
+            // Atalho quebrado ou app removido: diz o nome em vez de um clique mudo.
+            _hint.Text = L.F("Não consegui abrir {0}", title);
+            _hint.Foreground = Ui.Red;
+        });
         button.Content = new StackPanel { Width = 64, Children = { Ui.FileIcon(path, 30, 26), name } };
         button.Padding = new Thickness(2, 6, 2, 4);
         button.Margin = new Thickness(0, 0, 4, 4);
